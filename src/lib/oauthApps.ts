@@ -24,6 +24,11 @@ export interface ConnectedApp {
   clientId: string
   /** Integration name when linked on this instance, else the registered client name. */
   name: string
+  /**
+   * Trusted on this instance: the consent page approves it again without
+   * asking, so revoking only ends the current grant.
+   */
+  trusted: boolean
   scopes: string[]
   grantedAt: string
 }
@@ -40,6 +45,7 @@ export async function listConnectedApps(): Promise<ConnectedApp[]> {
       return {
         clientId: g.client.id,
         name: trust.name ?? (g.client.name?.trim() || 'Unnamed app'),
+        trusted: trust.trusted,
         scopes: g.scopes ?? [],
         grantedAt: g.granted_at,
       }

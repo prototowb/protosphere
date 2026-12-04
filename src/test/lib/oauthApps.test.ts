@@ -50,8 +50,8 @@ describe('listConnectedApps', () => {
       error: null,
     }))
     await expect(listConnectedApps()).resolves.toEqual([
-      { clientId: 'c1', name: 'Protocode Learn', scopes: ['openid', 'email'], grantedAt: '2026-12-01T00:00:00Z' },
-      { clientId: 'c2', name: 'Other App', scopes: ['openid'], grantedAt: '2026-12-02T00:00:00Z' },
+      { clientId: 'c1', name: 'Protocode Learn', trusted: true, scopes: ['openid', 'email'], grantedAt: '2026-12-01T00:00:00Z' },
+      { clientId: 'c2', name: 'Other App', trusted: false, scopes: ['openid'], grantedAt: '2026-12-02T00:00:00Z' },
     ])
   })
   it('throws when the grants cannot be listed', async () => {

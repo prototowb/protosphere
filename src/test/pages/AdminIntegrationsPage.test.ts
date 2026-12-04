@@ -92,6 +92,22 @@ describe('AdminIntegrationsPage: sign in with Protosphere', () => {
     expect(section.text()).toContain('Authentication → OAuth Apps')
   })
 
+  it('explains that changing trust only affects members who have not allowed the app yet', async () => {
+    const wrapper = await openDetail()
+    const help = wrapper.find('[data-testid="edit-oauth-trust-help"]').text()
+    expect(help).toContain('anyone who already allowed it keeps signing in')
+    expect(help).toContain('delete its OAuth client in the Supabase dashboard (Authentication → OAuth Apps)')
+  })
+
+  it('shows the same note on the create form', async () => {
+    const wrapper = mount(AdminIntegrationsPage)
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Add Integration')!.trigger('click')
+    const help = wrapper.find('[data-testid="create-oauth-trust-help"]').text()
+    expect(help).toContain('anyone who already allowed it keeps signing in')
+    expect(help).toContain('delete its OAuth client in the Supabase dashboard (Authentication → OAuth Apps)')
+  })
+
   it('saves a trimmed client id and the trusted flag', async () => {
     const wrapper = await openDetail()
     await wrapper.find('#edit-oauth-client-id').setValue('  client-123  ')

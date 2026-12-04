@@ -405,7 +405,7 @@ async function importSelectedFields() {
             <input v-model="form.oauth_trusted" type="checkbox" class="accent-accent" />
             Trusted: sign in without a prompt
           </label>
-          <p class="mt-1 text-xs text-text-muted">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled.</p>
+          <p class="mt-1 text-xs text-text-muted" data-testid="create-oauth-trust-help">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled. Untrusting or disabling the integration only affects members who haven't allowed the app yet; anyone who already allowed it keeps signing in. To stop the app signing anyone in, delete its OAuth client in the Supabase dashboard (Authentication → OAuth Apps).</p>
         </fieldset>
         <div>
           <label class="mb-1 block text-sm font-medium text-text-secondary">Auth Mode</label>
@@ -494,7 +494,7 @@ async function importSelectedFields() {
                 <input id="edit-oauth-trusted" v-model="editForm.oauth_trusted" type="checkbox" class="accent-accent" />
                 Trusted: sign in without a prompt
               </label>
-              <p class="mt-1 text-xs text-text-muted">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled. Changing this never removes anything from the app.</p>
+              <p class="mt-1 text-xs text-text-muted" data-testid="edit-oauth-trust-help">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled. Changing this never removes anything from the app. Untrusting or disabling the integration only affects members who haven't allowed the app yet; anyone who already allowed it keeps signing in. To stop the app signing anyone in, delete its OAuth client in the Supabase dashboard (Authentication → OAuth Apps).</p>
             </div>
             <div>
               <label class="mb-1 block text-xs text-text-muted">Auth Mode</label>

@@ -15,8 +15,8 @@ vi.mock('@/stores/toast', () => ({ useToastStore: () => ({ show: toastShow }) })
 
 import ConnectedApps from '@/components/user/ConnectedApps.vue'
 
-const LEARN = { clientId: 'c1', name: 'Protocode Learn', scopes: ['openid', 'email'], grantedAt: '2026-12-01T10:00:00Z' }
-const OTHER = { clientId: 'c2', name: 'Other App', scopes: ['openid'], grantedAt: '2026-12-02T10:00:00Z' }
+const LEARN = { clientId: 'c1', name: 'Protocode Learn', trusted: false, scopes: ['openid', 'email'], grantedAt: '2026-12-01T10:00:00Z' }
+const OTHER = { clientId: 'c2', name: 'Other App', trusted: true, scopes: ['openid'], grantedAt: '2026-12-02T10:00:00Z' }
 
 describe('ConnectedApps', () => {
   beforeEach(() => {
@@ -51,11 +51,29 @@ describe('ConnectedApps', () => {
     expect(wrapper.text()).toContain('offline')
   })
 
-  it('explains what revoking does before revoking', async () => {
+  it('tells the member a trusted app can sign them in again, and how to stop it', async () => {
+    const wrapper = await mountIt()
+    await wrapper.find('[data-testid="connected-app-c2"] [data-testid="connected-app-revoke"]').trigger('click')
+    expect(revokeConnectedApp).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="connected-app-c2"] [data-testid="connected-app-revoke-copy"]').text()).toBe(
+      'Other App is trusted on this Protosphere, so it can sign you in without asking. Revoking signs it out now; ask an admin to change its trust to stop it signing you in. Your account and data in Other App stay with Other App.',
+    )
+  })
+
+  it('revokes a trusted app on confirm too', async () => {
+    const wrapper = await mountIt()
+    await wrapper.find('[data-testid="connected-app-c2"] [data-testid="connected-app-revoke"]').trigger('click')
+    await wrapper.find('[data-testid="connected-app-c2"] [data-testid="connected-app-revoke-confirm"]').trigger('click')
+    await flushPromises()
+    expect(revokeConnectedApp).toHaveBeenCalledWith('c2')
+    expect(wrapper.find('[data-testid="connected-app-c2"]').exists()).toBe(false)
+  })
+
+  it('explains what revoking does for an untrusted app before revoking', async () => {
     const wrapper = await mountIt()
     await wrapper.find('[data-testid="connected-app-c1"] [data-testid="connected-app-revoke"]').trigger('click')
     expect(revokeConnectedApp).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="connected-app-revoke-copy"]').text()).toBe(
+    expect(wrapper.find('[data-testid="connected-app-c1"] [data-testid="connected-app-revoke-copy"]').text()).toBe(
       'Revoking stops signing in to Protocode Learn with Protosphere. Your account and data in Protocode Learn stay with Protocode Learn.',
     )
   })

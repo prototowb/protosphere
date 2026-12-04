@@ -14,7 +14,7 @@
    - **Hosted setup, per environment:** Dashboard → Authentication → OAuth Server on, Authorization Path `/oauth/consent` (it's appended to the Site URL, so check the Site URL); register each app under OAuth Apps (exact redirect URIs, confidential client); paste the client id in Admin → Integrations and decide "Trusted".
    - **Local:** `config.toml` has `[auth.oauth_server] enabled = true`. `node scripts/oauth-dev-client.mjs create|list|delete` registers clients on the local stack.
    - **Checked locally in Chrome (headless):** trusted app zero-click; untrusted app prompt → Allow, then zero-click; Deny → `error=access_denied`; expired request → error state; signed out → `/login?redirect=` → back; Connected apps list and revoke. The same run passed for an `active` and a `pending` account.
-   - 529 tests (55 new).
+   - 533 tests (59 new).
 
 1. **Live since 2026-11-24:** PTSPH-211 and PTSPH-212.
    - PRs #39 and #40 (plus the tickets in #41) went into `development`, and #42 went to `main` (`47be7b5`). `dist-main` is `42142fd`, live bundle `index-CNSV80A4.js`, with lazy chunks `singleSignOut-*.js` and `loginRedirect-*.js`.

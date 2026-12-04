@@ -60,9 +60,9 @@ A Protosphere instance can act as an OAuth 2.1 sign-in provider (Supabase Auth's
 - **Consent page** `/oauth/consent` (`OAuthConsentPage.vue`, `lib/oauthConsent.ts`, `lib/oauthApps.ts`): a trusted app is approved without a prompt; any other app gets a one-time prompt with its name, the requested scopes and "<App> keeps its own account for you; Protosphere only confirms who you are." Stored consent makes later sign-ins zero-click. An expired or used request (10 min) shows an error state with a way back. Signed-out visitors go through `/login?redirect=` (password and Google/GitHub). The redirect back carries `chat_sid`.
 - **Per-instance trust** (migration **056**): `integrations.oauth_client_id` (unique) and `oauth_trusted` (default false), written by the community owner only (054's policy). The consent page reads trust through `get_oauth_client_trust(text)` (authenticated only; trusted only for an enabled integration). Rolled-back suite: `supabase/tests/056_oauth_integration_trust.sql`.
 - **Admin → Integrations**: "OAuth client id" and "Trusted: sign in without a prompt", with help text pointing at the Supabase dashboard (Authentication → OAuth Apps).
-- **Settings → Connected apps**: lists the apps a member signs in to with Protosphere and revokes them. The app keeps its own account and data.
+- **Settings → Connected apps**: lists the apps a member signs in to with Protosphere and revokes them. The app keeps its own account and data. A trusted app can sign the member in again without asking, and the revoke text says so; to stop it, an admin changes its trust or deletes its OAuth client.
 - **Config**: `[auth.oauth_server] enabled = true`, path `/oauth/consent` (local). Hosted projects: Dashboard → Authentication → OAuth Server, same path; register each app under OAuth Apps. Local helper: `scripts/oauth-dev-client.mjs`.
-- 529 tests.
+- 533 tests.
 
 ### PTSPH-211 — Single sign-out across protocode.xyz ✅ deployed 2026-11-24 (#39, #42)
 

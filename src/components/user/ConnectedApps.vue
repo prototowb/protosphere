@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings → Connected apps: apps this member signs in to with Protosphere
-// (PTSPH-213). Revoking only stops future sign-ins; the app keeps its own
-// account and data.
+// (PTSPH-213). The app keeps its own account and data either way. Revoking
+// stops future sign-ins for an untrusted app; a trusted app is approved again
+// without asking, so for it revoking only ends the current grant.
 import { ref, onMounted } from 'vue'
 import { listConnectedApps, revokeConnectedApp, type ConnectedApp } from '@/lib/oauthApps'
 import { describeScopes } from '@/lib/oauthConsent'
@@ -80,7 +81,10 @@ onMounted(load)
         </div>
 
         <div v-if="confirming === app.clientId" class="mt-3 border-t border-bg-tertiary pt-3">
-          <p class="mb-3 text-xs text-text-secondary" data-testid="connected-app-revoke-copy">
+          <p v-if="app.trusted" class="mb-3 text-xs text-text-secondary" data-testid="connected-app-revoke-copy">
+            {{ app.name }} is trusted on this Protosphere, so it can sign you in without asking. Revoking signs it out now; ask an admin to change its trust to stop it signing you in. Your account and data in {{ app.name }} stay with {{ app.name }}.
+          </p>
+          <p v-else class="mb-3 text-xs text-text-secondary" data-testid="connected-app-revoke-copy">
             Revoking stops signing in to {{ app.name }} with Protosphere. Your account and data in {{ app.name }} stay with {{ app.name }}.
           </p>
           <div class="flex gap-2">
