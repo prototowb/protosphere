@@ -109,6 +109,14 @@ const router = createRouter({
       component: () => import('@/pages/AuthBridgePage.vue'),
     },
     {
+      // Sign in to apps with Protosphere: Supabase Auth OAuth server consent
+      // page ([auth.oauth_server]). Not public: signed-out visitors go to
+      // /login?redirect= and come back here (PTSPH-213).
+      path: '/oauth/consent',
+      name: 'oauth-consent',
+      component: () => import('@/pages/OAuthConsentPage.vue'),
+    },
+    {
       path: '/community/members',
       name: 'community-members',
       component: () => import('@/pages/MemberDirectoryPage.vue'),
