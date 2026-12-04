@@ -1726,7 +1726,10 @@ export function createLocalBackend(): Backend {
 
       async listConnectable() {
         const all = readJson<Integration[]>(KEYS.integrations, [])
-        return all.filter((i) => i.enabled).map((i) => ({ ...i, signing_key: null }))
+        // Same shape as get_connectable_integrations: no admin-only columns.
+        return all
+          .filter((i) => i.enabled)
+          .map(({ oauth_client_id: _c, oauth_trusted: _t, ...i }) => ({ ...i, signing_key: null }))
       },
 
       async create(data) {
@@ -1741,6 +1744,8 @@ export function createLocalBackend(): Backend {
           api_key: data.api_key ?? '',
           app_url: data.app_url ?? null,
           signing_key: data.signing_key ?? null,
+          oauth_client_id: data.oauth_client_id ?? null,
+          oauth_trusted: data.oauth_trusted ?? false,
           auth_mode: data.auth_mode,
           data_endpoint: data.data_endpoint,
           default_ttl_seconds: data.default_ttl_seconds ?? 300,

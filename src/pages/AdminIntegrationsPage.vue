@@ -35,6 +35,8 @@ const form = ref({
   api_key: '',
   app_url: '',
   signing_key: '',
+  oauth_client_id: '',
+  oauth_trusted: false,
   data_endpoint: '',
   auth_mode: 'same_domain_cookie' as Integration['auth_mode'],
   default_ttl_seconds: 300,
@@ -60,9 +62,13 @@ async function handleCreate() {
   if (!authStore.user) return
   saving.value = true
   try {
-    await createIntegration({ ...form.value, created_by: authStore.user.id })
+    await createIntegration({
+      ...form.value,
+      ...normalizeOAuthFields(form.value.oauth_client_id, form.value.oauth_trusted),
+      created_by: authStore.user.id,
+    })
     toastStore.show('Integration created', 'success')
-    form.value = { name: '', slug: '', description: '', api_base_url: '', api_key: '', app_url: '', signing_key: '', data_endpoint: '', auth_mode: 'same_domain_cookie', default_ttl_seconds: 300 }
+    form.value = { name: '', slug: '', description: '', api_base_url: '', api_key: '', app_url: '', signing_key: '', oauth_client_id: '', oauth_trusted: false, data_endpoint: '', auth_mode: 'same_domain_cookie', default_ttl_seconds: 300 }
     view.value = 'list'
   } catch (e: unknown) {
     toastStore.show(e instanceof Error ? e.message : 'Failed to create', 'error')
@@ -117,6 +123,8 @@ const editForm = ref({
   api_key: '',
   app_url: '',
   signing_key: '',
+  oauth_client_id: '',
+  oauth_trusted: false,
   data_endpoint: '',
   auth_mode: 'same_domain_cookie' as Integration['auth_mode'],
   default_ttl_seconds: 300,
@@ -132,6 +140,8 @@ function initEditForm(integration: Integration) {
     api_key: integration.api_key,
     app_url: integration.app_url ?? '',
     signing_key: integration.signing_key ?? '',
+    oauth_client_id: integration.oauth_client_id ?? '',
+    oauth_trusted: integration.oauth_trusted ?? false,
     data_endpoint: integration.data_endpoint,
     auth_mode: integration.auth_mode,
     default_ttl_seconds: integration.default_ttl_seconds,
@@ -142,8 +152,13 @@ async function handleSaveDetail() {
   if (!selectedIntegration.value) return
   editSaving.value = true
   try {
-    await updateIntegration(selectedIntegration.value.id, editForm.value)
-    selectedIntegration.value = { ...selectedIntegration.value, ...editForm.value }
+    const updates = {
+      ...editForm.value,
+      ...normalizeOAuthFields(editForm.value.oauth_client_id, editForm.value.oauth_trusted),
+    }
+    const updated = await updateIntegration(selectedIntegration.value.id, updates)
+    selectedIntegration.value = updated
+    initEditForm(updated)
     toastStore.show('Integration updated', 'success')
   } catch (e: unknown) {
     toastStore.show(e instanceof Error ? e.message : 'Failed to update', 'error')
@@ -169,6 +184,12 @@ async function handleTestConnection() {
   } finally {
     testing.value = false
   }
+}
+
+// Sign in with Protosphere (056): a blank client id is stored as NULL.
+function normalizeOAuthFields(clientId: string, trusted: boolean) {
+  const id = clientId.trim()
+  return { oauth_client_id: id === '' ? null : id, oauth_trusted: trusted }
 }
 
 const authModes: { value: Integration['auth_mode']; label: string; desc: string }[] = [
@@ -375,6 +396,17 @@ async function importSelectedFields() {
           </div>
           <p class="mt-1 text-xs text-text-muted">HMAC-SHA256 secret shared with the external app for signing auth bridge JWTs.</p>
         </div>
+        <fieldset class="rounded border border-bg-tertiary p-3">
+          <legend class="px-1 text-sm font-medium text-text-secondary">Sign in with Protosphere <span class="text-text-muted font-normal">(optional)</span></legend>
+          <label class="mb-1 block text-sm text-text-secondary" for="create-oauth-client-id">OAuth client id</label>
+          <input id="create-oauth-client-id" v-model="form.oauth_client_id" class="w-full rounded border border-bg-tertiary bg-bg-primary px-3 py-2 text-text-primary outline-none focus:border-accent font-mono text-sm" placeholder="00000000-0000-0000-0000-000000000000" />
+          <p class="mt-1 text-xs text-text-muted">Lets this app's users sign in with their Protosphere account. Register the app in the Supabase dashboard (Authentication → OAuth Apps) and paste its client id here.</p>
+          <label class="mt-3 flex items-center gap-2 text-sm text-text-primary">
+            <input v-model="form.oauth_trusted" type="checkbox" class="accent-accent" />
+            Trusted: sign in without a prompt
+          </label>
+          <p class="mt-1 text-xs text-text-muted">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled.</p>
+        </fieldset>
         <div>
           <label class="mb-1 block text-sm font-medium text-text-secondary">Auth Mode</label>
           <div class="grid gap-2 sm:grid-cols-3">
@@ -452,6 +484,17 @@ async function importSelectedFields() {
                 <button type="button" @click="generateSigningKey('edit')" class="shrink-0 rounded bg-bg-tertiary px-2 py-1.5 text-xs text-text-primary hover:bg-bg-hover transition-colors">Generate</button>
               </div>
               <p class="mt-1 text-xs text-text-muted">Share this key securely with the external app developer.</p>
+            </div>
+            <div class="rounded border border-bg-tertiary p-3" data-testid="integration-oauth-settings">
+              <p class="mb-2 text-xs font-medium text-text-secondary">Sign in with Protosphere</p>
+              <label class="mb-1 block text-xs text-text-muted" for="edit-oauth-client-id">OAuth client id</label>
+              <input id="edit-oauth-client-id" v-model="editForm.oauth_client_id" class="w-full rounded border border-bg-tertiary bg-bg-primary px-2 py-1.5 text-sm text-text-primary outline-none focus:border-accent font-mono" placeholder="00000000-0000-0000-0000-000000000000" />
+              <p class="mt-1 text-xs text-text-muted">Register the app in the Supabase dashboard (Authentication → OAuth Apps) and paste its client id here.</p>
+              <label class="mt-2 flex items-center gap-2 text-sm text-text-primary">
+                <input id="edit-oauth-trusted" v-model="editForm.oauth_trusted" type="checkbox" class="accent-accent" />
+                Trusted: sign in without a prompt
+              </label>
+              <p class="mt-1 text-xs text-text-muted">Otherwise each member is asked once before their first sign-in. Applies only while the integration is enabled. Changing this never removes anything from the app.</p>
             </div>
             <div>
               <label class="mb-1 block text-xs text-text-muted">Auth Mode</label>
