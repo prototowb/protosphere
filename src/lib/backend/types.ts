@@ -200,8 +200,8 @@ export interface Backend {
     get(id: string): Promise<Integration>
     // Member-facing: enabled integrations only, secret columns (signing_key) excluded
     listConnectable(): Promise<Integration[]>
-    create(data: { name: string; slug: string; description?: string; icon_url?: string | null; api_base_url: string; api_key?: string; app_url?: string | null; signing_key?: string | null; auth_mode: Integration['auth_mode']; data_endpoint: string; default_ttl_seconds?: number; created_by: string }): Promise<Integration>
-    update(id: string, updates: Partial<Pick<Integration, 'name' | 'description' | 'icon_url' | 'api_base_url' | 'api_key' | 'app_url' | 'signing_key' | 'auth_mode' | 'data_endpoint' | 'default_ttl_seconds' | 'enabled'>>): Promise<Integration>
+    create(data: { name: string; slug: string; description?: string; icon_url?: string | null; api_base_url: string; api_key?: string; app_url?: string | null; signing_key?: string | null; oauth_client_id?: string | null; oauth_trusted?: boolean; auth_mode: Integration['auth_mode']; data_endpoint: string; default_ttl_seconds?: number; created_by: string }): Promise<Integration>
+    update(id: string, updates: Partial<Pick<Integration, 'name' | 'description' | 'icon_url' | 'api_base_url' | 'api_key' | 'app_url' | 'signing_key' | 'oauth_client_id' | 'oauth_trusted' | 'auth_mode' | 'data_endpoint' | 'default_ttl_seconds' | 'enabled'>>): Promise<Integration>
     delete(id: string): Promise<void>
     // Admin: manage field schemas
     listFieldSchemas(integrationId: string): Promise<IntegrationFieldSchema[]>

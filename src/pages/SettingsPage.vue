@@ -10,6 +10,8 @@ import { useToastStore } from '@/stores/toast'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import IntegrationConnectDialog from '@/components/integrations/IntegrationConnectDialog.vue'
 import FieldVisibilityControl from '@/components/integrations/FieldVisibilityControl.vue'
+import ConnectedApps from '@/components/user/ConnectedApps.vue'
+import { supabase } from '@/lib/supabase'
 import type { Integration, IntegrationFieldSchema, FieldVisibility } from '@/lib/types'
 
 const router = useRouter()
@@ -22,6 +24,8 @@ const { integrations: allIntegrations, fetchConnectableIntegrations, listFieldSc
 const { myIntegrations, fetchMyIntegrations, connect, disconnect, syncData, setFieldVisibility, isConnected, getVisibility } = useUserIntegrations()
 
 const isDev = import.meta.env.DEV
+// Sign in to apps with Protosphere needs the Supabase backend (PTSPH-213).
+const showConnectedApps = supabase !== null
 const syncing = ref<Record<string, boolean>>({})
 const disconnectConfirm = ref<string | null>(null)
 
@@ -409,6 +413,8 @@ async function handleVisibilityChange(fieldSchemaId: string, visibility: FieldVi
             </div>
           </div>
         </div>
+
+        <ConnectedApps v-if="showConnectedApps" />
 
         <!-- Connect dialog -->
         <IntegrationConnectDialog

@@ -25,6 +25,7 @@ import { useLoginRedirect } from '@/composables/useLoginRedirect'
 
 const SESSION = { user: { id: 'u1', email: 'member@example.test' }, access_token: 'token' }
 const LEARN_URL = 'https://typescript.protocode.xyz/lesson/3'
+const CONSENT_PATH = '/oauth/consent?authorization_id=7f0c2a5e-1b2d-4c3e-9f80-0123456789ab'
 
 function makeRouter() {
   return createRouter({
@@ -33,6 +34,7 @@ function makeRouter() {
       { path: '/login', name: 'login', component: LoginPage },
       { path: '/channels/@me', name: 'dms', component: { render: () => null } },
       { path: '/spaces/:serverId/:channelId', name: 'server-channel', component: { render: () => null } },
+      { path: '/oauth/consent', name: 'oauth-consent', component: { render: () => null } },
     ],
   })
 }
@@ -98,6 +100,13 @@ describe('return after sign-in', () => {
         expect(assign).not.toHaveBeenCalled()
       },
     )
+
+    it('returns to the OAuth consent page with its authorization_id (PTSPH-213)', async () => {
+      const { router, wrapper } = await mountLogin(`?redirect=${encodeURIComponent(CONSENT_PATH)}`)
+      await signInWithPassword(wrapper)
+      expect(router.currentRoute.value.fullPath).toBe(CONSENT_PATH)
+      expect(assign).not.toHaveBeenCalled()
+    })
 
     it('goes to the default page without a redirect', async () => {
       const { router, wrapper } = await mountLogin('')
@@ -170,6 +179,20 @@ describe('return after sign-in', () => {
       await flushPromises()
 
       expect(assign).toHaveBeenCalledExactlyOnceWith(LEARN_URL)
+      app.unmount()
+    })
+
+    it.each(['Google', 'GitHub'])('returns to the OAuth consent page after %s sign-in (PTSPH-213)', async (provider) => {
+      const { wrapper } = await mountLogin(`?redirect=${encodeURIComponent(CONSENT_PATH)}`)
+      await wrapper.findAll('button').find((b) => b.text().includes(provider))!.trigger('click')
+      await flushPromises()
+
+      const { app, router, store } = await returnFromProvider()
+      store.setSession(SESSION)
+      await flushPromises()
+      await nextTick()
+
+      expect(router.currentRoute.value.fullPath).toBe(CONSENT_PATH)
       app.unmount()
     })
 

@@ -461,6 +461,10 @@ export interface Integration {
   api_key: string
   app_url: string | null
   signing_key: string | null
+  /** Supabase OAuth client id for "sign in with Protosphere" (056). Admin-only column. */
+  oauth_client_id?: string | null
+  /** Sign in without a consent prompt (056). Admin-only column. */
+  oauth_trusted?: boolean
   auth_mode: IntegrationAuthMode
   data_endpoint: string
   default_ttl_seconds: number

@@ -2,12 +2,19 @@
 
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
-**Updated**: 2026-11-24
-**Last session focus**: PTSPH-211 (single sign-out across protocode.xyz) and PTSPH-212 (return to the sibling app after sign-in), **deployed 2026-11-24** (#39, #40 → #42).
+**Updated**: 2026-12-04
+**Last session focus**: PTSPH-213 (sign in to apps with Protosphere, release 1) on `feat/PTSPH-213-oauth-consent`, local only. Before that: PTSPH-211 and PTSPH-212, **deployed 2026-11-24** (#39, #40 → #42).
 
 ---
 
 ## Start here
+
+0. **PTSPH-213, on `feat/PTSPH-213-oauth-consent` (not pushed):** Protosphere as an OAuth 2.1 sign-in provider for apps the instance admin registers. See PROJECT_STATUS.md for the summary.
+   - **Migration 056** (`oauth_client_id`, `oauth_trusted` on `integrations`, `get_oauth_client_trust()`) is applied **locally only**. Not on staging or prod yet; apply it before deploying the client.
+   - **Hosted setup, per environment:** Dashboard → Authentication → OAuth Server on, Authorization Path `/oauth/consent` (it's appended to the Site URL, so check the Site URL); register each app under OAuth Apps (exact redirect URIs, confidential client); paste the client id in Admin → Integrations and decide "Trusted".
+   - **Local:** `config.toml` has `[auth.oauth_server] enabled = true`. `node scripts/oauth-dev-client.mjs create|list|delete` registers clients on the local stack.
+   - **Checked locally in Chrome (headless):** trusted app zero-click; untrusted app prompt → Allow, then zero-click; Deny → `error=access_denied`; expired request → error state; signed out → `/login?redirect=` → back; Connected apps list and revoke. The same run passed for an `active` and a `pending` account.
+   - 533 tests (59 new).
 
 1. **Live since 2026-11-24:** PTSPH-211 and PTSPH-212.
    - PRs #39 and #40 (plus the tickets in #41) went into `development`, and #42 went to `main` (`47be7b5`). `dist-main` is `42142fd`, live bundle `index-CNSV80A4.js`, with lazy chunks `singleSignOut-*.js` and `loginRedirect-*.js`.
@@ -42,7 +49,7 @@
 - **Unread / realtime redesign** — ROADMAP Phase 2. Includes mention badges: in `ServerPage.vue` the channel-open watcher calls `markRead` before the async `scanForMentions` finishes, so the scan never counts anything; simply reordering would make it notify for the channel being opened — redesign rather than patch.
 - **Sign-out via session expiry** doesn't run the full reset yet. `lib/sessionReset.ts` covers user-initiated sign-out and, since PTSPH-211, a sign-out made in a sibling app. ROADMAP Phase 2.
 - **`auth_bridge` removal** — inventory: `supabase/functions/auth-bridge/`, `[functions.auth-bridge]` in `config.toml`, `AuthBridgePage.vue` + route, `bridge` namespace in `backend/types.ts` / `supabase-backend.ts` / `local.ts`, `IntegrationAuthMode` / `AuthBridgeClaims` / `AuthBridgeResult` / `signing_key` in `types.ts`, signing-key UI in `AdminIntegrationsPage.vue`, `IntegrationCard.vue`, `IntegrationConnectDialog.vue`; forward migration to drop `signing_key`, the `auth_mode` CHECK value and the bridge index; undeploy the function.
-- **Cross-subdomain sign-in, long term** — a redirect-based sign-in with chat as the identity provider (ROADMAP vision #1) would replace the shared cookie entirely. Supabase Auth's OAuth 2.1 server (beta) is the candidate; spike it on staging first.
+- **Cross-subdomain sign-in, long term** — a redirect-based sign-in with chat as the identity provider (ROADMAP vision #1). Release 1 is PTSPH-213 (above, Supabase Auth's OAuth 2.1 server, beta); apps adopt it on their side, then the shared cookie is no longer needed.
 - **CSP / security headers** — none set (hosting config). ROADMAP Phase 3.
 - Tests under `src/test/**` are excluded from type-checking (`tsconfig.app.json`) — add a `tsconfig.vitest.json` as Protocode Learn has.
 
@@ -54,7 +61,7 @@ Since PTSPH-211, both apps also share the sign-out marker `protocode-signout` (s
 
 ## Local tooling
 
-- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **053**; `supabase/tests/055_access_control_hardening.sql` applies 054+055 inside a rolled-back transaction, so it leaves the DB unchanged.
+- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **056** (054–056 applied 2026-12-04 with `supabase migration up --local`) and runs the OAuth server. `supabase/tests/055_access_control_hardening.sql` expects a DB at 053 (drop its `\i` lines on a newer DB); `supabase/tests/056_oauth_integration_trust.sql` runs on 055 or later and rolls back.
 - In Git Bash, prefix `docker exec … -f /tmp/x.sql` with `MSYS_NO_PATHCONV=1`.
 - Sanitiser tests run under jsdom (`// @vitest-environment jsdom`): happy-dom mis-iterates after node removal and leaves elements DOMPurify removed in real browsers.
 - `.mcp.json` MCP servers need `SUPABASE_CHAT_TOKEN`.
