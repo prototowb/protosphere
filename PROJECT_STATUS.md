@@ -15,8 +15,9 @@ local_supabase: true
 session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session"
 ```
 
-**Latest deploy state (2026-11-23)**:
-- chat.protocode.xyz serves `dist-main` built from `d402d79` (#36): PTSPH-206…210. staging-chat.protocode.xyz serves `dist-development` from `1445d12`, the same code.
+**Latest deploy state (2026-11-24)**:
+- **Live:** chat.protocode.xyz serves `dist-main` `42142fd`, built from `47be7b5` (#42): PTSPH-206…212. staging-chat.protocode.xyz serves `dist-development` from `252ac13`, the same code.
+- **Single sign-out across protocode.xyz** (PTSPH-211) and **return to the sibling app after sign-in** (PTSPH-212) are live. A live sign-in/sign-out test in both directions passed on 2026-11-24.
 - Migrations 050–055 are applied to both Supabase projects. Staging was restored from pause and got 055 on 2026-11-23.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches, and Netcup pulls from those.
@@ -52,11 +53,22 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-211 — Single sign-out across protocode.xyz 📋 Open (2026-11-24)
+### PTSPH-213 — Sign in to apps with Protosphere (release 1) 🔧 on `feat/PTSPH-213-oauth-consent`, not yet merged
+
+A Protosphere instance can act as an OAuth 2.1 sign-in provider (Supabase Auth's OAuth server) for the apps its admin registers. Purely additive; nothing existing changes behaviour.
+
+- **Consent page** `/oauth/consent` (`OAuthConsentPage.vue`, `lib/oauthConsent.ts`, `lib/oauthApps.ts`): a trusted app is approved without a prompt; any other app gets a one-time prompt with its name, the requested scopes and "<App> keeps its own account for you; Protosphere only confirms who you are." Stored consent makes later sign-ins zero-click. An expired or used request (10 min) shows an error state with a way back. Signed-out visitors go through `/login?redirect=` (password and Google/GitHub). The redirect back carries `chat_sid`.
+- **Per-instance trust** (migration **056**): `integrations.oauth_client_id` (unique) and `oauth_trusted` (default false), written by the community owner only (054's policy). The consent page reads trust through `get_oauth_client_trust(text)` (authenticated only; trusted only for an enabled integration). Rolled-back suite: `supabase/tests/056_oauth_integration_trust.sql`.
+- **Admin → Integrations**: "OAuth client id" and "Trusted: sign in without a prompt", with help text pointing at the Supabase dashboard (Authentication → OAuth Apps).
+- **Settings → Connected apps**: lists the apps a member signs in to with Protosphere and revokes them. The app keeps its own account and data. A trusted app can sign the member in again without asking, and the revoke text says so; to stop it, an admin changes its trust or deletes its OAuth client.
+- **Config**: `[auth.oauth_server] enabled = true`, path `/oauth/consent` (local). Hosted projects: Dashboard → Authentication → OAuth Server, same path; register each app under OAuth Apps. Local helper: `scripts/oauth-dev-client.mjs`.
+- 533 tests.
+
+### PTSPH-211 — Single sign-out across protocode.xyz ✅ deployed 2026-11-24 (#39, #42)
 
 Signing out in chat or in Protocode Learn should sign this browser out of both, the same way one sign-in covers both. Today each app keeps its own session. Chat's side: when the stored session ends (sign-out, or a refresh the server rejects), record the ended session in a small shared sign-out marker on `.protocode.xyz`. On load and when the tab becomes visible, sign out locally if a sibling app has marked this session as ended. Learn's side is PROJ-209. The protocol goes into the workspace contracts before either side ships.
 
-### PTSPH-212 — Return to the sibling app after sign-in 📋 Open (2026-11-24)
+### PTSPH-212 — Return to the sibling app after sign-in ✅ deployed 2026-11-24 (#40, #42)
 
 Protocode Learn's "Sign in via Protosphere" opens `/login`, which then lands on `/channels/@me`, so the user has to find their way back to learn. `/login?redirect=` accepts in-app paths only. Also accept `https://*.protocode.xyz` targets through a strict allowlist (exact host suffix, https only, no other schemes or hosts), so that a sign-in started on learn returns there.
 
@@ -94,6 +106,7 @@ Shipped after Protocode Learn's reader for this format (PROJ-205) went live. If 
 | DB schema | 5 tables: `integrations`, `integration_field_schemas`, `user_integrations`, `user_field_visibility`, `space_integration_requirements` (migration 050) | ✅ Done |
 | DB: api_key | `api_key` column on `integrations` for gateway auth (migration 051) | ✅ Done |
 | DB: app_url | `app_url` column on `integrations` for dev auth flow (migration 052) | ✅ Done |
+| DB: sign in with Protosphere | `oauth_client_id`, `oauth_trusted` on `integrations` + `get_oauth_client_trust()` (migration 056, PTSPH-213) | 🔧 Branch |
 | Backend (both) | `integrations`, `userIntegrations`, `integrationFieldSchemas`, `spaceRequirements` namespaces; TTL staleness check in `getPublicUserData` | ✅ Done |
 | Types | `Integration`, `UserIntegration`, `IntegrationFieldSchema`, `UserFieldVisibility`, `SpaceIntegrationRequirement` in `types.ts` | ✅ Done |
 | Admin UI | `AdminIntegrationsPage.vue` — list/create/edit integrations; hybrid field discovery (fetch from API or add manually); enable/disable with error handling; test connection with real HTTP status | ✅ Done |

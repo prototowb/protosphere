@@ -35,6 +35,16 @@ describe('router auth guard', () => {
     expect(authGuard(route('settings', {}, '/settings'))).toEqual({ name: 'login', query: { redirect: '/settings' } })
   })
 
+  it('keeps the OAuth consent request when sending a signed-out visitor to /login', () => {
+    const fullPath = '/oauth/consent?authorization_id=a1'
+    expect(authGuard(route('oauth-consent', { authorization_id: 'a1' }, fullPath))).toEqual({ name: 'login', query: { redirect: fullPath } })
+  })
+
+  it('returns a signed-in visitor of /login to the OAuth consent page', () => {
+    signIn()
+    expect(authGuard(route('login', { redirect: '/oauth/consent?authorization_id=a1' }))).toBe('/oauth/consent?authorization_id=a1')
+  })
+
   it('sends a signed-in visitor of /login to an in-app redirect', () => {
     signIn()
     expect(authGuard(route('login', { redirect: '/spaces/s1/c1' }))).toBe('/spaces/s1/c1')

@@ -78,6 +78,12 @@ vi.mock('@/components/integrations/FieldVisibilityControl.vue', () => ({
   default: { template: '<div/>' },
 }))
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
+vi.mock('@/components/user/ConnectedApps.vue', () => ({
+  default: { template: '<div data-testid="connected-apps-stub"/>' },
+}))
+
 import SettingsPage from '@/pages/SettingsPage.vue'
 
 const fakeProfile = (): Profile => ({
