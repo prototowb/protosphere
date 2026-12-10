@@ -15,12 +15,13 @@ local_supabase: true
 session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session"
 ```
 
-**Latest deploy state (2026-11-24)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `42142fd`, built from `47be7b5` (#42): PTSPH-206…212. staging-chat.protocode.xyz serves `dist-development` from `252ac13`, the same code.
-- **Single sign-out across protocode.xyz** (PTSPH-211) and **return to the sibling app after sign-in** (PTSPH-212) are live. A live sign-in/sign-out test in both directions passed on 2026-11-24.
-- Migrations 050–055 are applied to both Supabase projects. Staging was restored from pause and got 055 on 2026-11-23.
+**Latest deploy state (2026-12-10)**:
+- **Live:** chat.protocode.xyz serves `dist-main` `3698be0`, built from `3b93bcb` (#46 + #48): PTSPH-213, 214 and 215 on top of PTSPH-206…212. staging-chat.protocode.xyz serves `dist-development` `e7e4351`, built from `1e13e9d`, the same code.
+- **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered. Live check 2026-12-10: the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
+- Migrations 050–056 are applied to both Supabase projects (056 on prod 2026-12-10, after a drift check and a rolled-back dry run).
+- Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
-- CI publishes builds to the orphan `dist-development` / `dist-main` branches, and Netcup pulls from those.
+- CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
 - The Protocode Learn integration is registered on both environments.
 - `auth_bridge` mode is implemented but unreachable and deprecated.
 
@@ -53,7 +54,15 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-213 — Sign in to apps with Protosphere (release 1) 🔧 on `feat/PTSPH-213-oauth-consent`, not yet merged
+### PTSPH-215 — Build dist-main on push to main ✅ deployed 2026-12-10 (#47, #48)
+
+GitHub now blocks the `pull_request_target` trigger on public repositories by default, so the production build for release #46 failed at startup. `build-dist.yml` now runs on the push a merged PR makes (`development` → `dist-development`, `main` → `dist-main`) and checks out the pushed commit.
+
+### PTSPH-214 — Dependency updates ✅ deployed 2026-12-10 (#45, #46)
+
+`dompurify` 3.5.1 and `ws` 8.23.1; the Quality workflow's runtime audit passes again.
+
+### PTSPH-213 — Sign in to apps with Protosphere (release 1) ✅ deployed 2026-12-10 (#44, #46)
 
 A Protosphere instance can act as an OAuth 2.1 sign-in provider (Supabase Auth's OAuth server) for the apps its admin registers. Purely additive; nothing existing changes behaviour.
 
@@ -106,7 +115,7 @@ Shipped after Protocode Learn's reader for this format (PROJ-205) went live. If 
 | DB schema | 5 tables: `integrations`, `integration_field_schemas`, `user_integrations`, `user_field_visibility`, `space_integration_requirements` (migration 050) | ✅ Done |
 | DB: api_key | `api_key` column on `integrations` for gateway auth (migration 051) | ✅ Done |
 | DB: app_url | `app_url` column on `integrations` for dev auth flow (migration 052) | ✅ Done |
-| DB: sign in with Protosphere | `oauth_client_id`, `oauth_trusted` on `integrations` + `get_oauth_client_trust()` (migration 056, PTSPH-213) | 🔧 Branch |
+| DB: sign in with Protosphere | `oauth_client_id`, `oauth_trusted` on `integrations` + `get_oauth_client_trust()` (migration 056, PTSPH-213) | ✅ Done |
 | Backend (both) | `integrations`, `userIntegrations`, `integrationFieldSchemas`, `spaceRequirements` namespaces; TTL staleness check in `getPublicUserData` | ✅ Done |
 | Types | `Integration`, `UserIntegration`, `IntegrationFieldSchema`, `UserFieldVisibility`, `SpaceIntegrationRequirement` in `types.ts` | ✅ Done |
 | Admin UI | `AdminIntegrationsPage.vue` — list/create/edit integrations; hybrid field discovery (fetch from API or add manually); enable/disable with error handling; test connection with real HTTP status | ✅ Done |
