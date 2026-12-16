@@ -15,10 +15,10 @@ local_supabase: true
 session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session"
 ```
 
-**Latest deploy state (2026-12-10)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `3698be0`, built from `3b93bcb` (#46 + #48): PTSPH-213, 214 and 215 on top of PTSPH-206…212. staging-chat.protocode.xyz serves `dist-development` `e7e4351`, built from `1e13e9d`, the same code.
-- **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered. Live check 2026-12-10: the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
-- Migrations 050–056 are applied to both Supabase projects (056 on prod 2026-12-10, after a drift check and a rolled-back dry run).
+**Latest deploy state (2026-12-16)**:
+- **Live:** chat.protocode.xyz serves `dist-main` `83c26fb`, built from `ef892a7` (release #51): PTSPH-216 on top of PTSPH-206…215. staging-chat.protocode.xyz serves `dist-development` `453882c`, built from `5860fc8`, the same code.
+- **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered. Live check 2026-12-16: the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
+- Migrations 050–057 are applied to both Supabase projects. 057 went to staging on 2026-12-11 and to prod on 2026-12-14, each after a drift check and a rolled-back run of its test suite.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -53,6 +53,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 ---
 
 ## Active Tickets
+
+### PTSPH-216 — Function grants and search_path ✅ deployed 2026-12-16 (#50, #51)
+
+Migration **057** pins `search_path` on the public functions that lacked one and narrows `EXECUTE` to the roles that call each function. Trigger functions lose API `EXECUTE` (Postgres doesn't check it when a trigger fires; `handle_new_user` keeps an explicit `supabase_auth_admin` grant). The RLS helpers keep their grants. `use_community_invite` is `authenticated` only; the nightly cleanup and `get_member_role` are `service_role` only. Bodies, volatility and `SECURITY DEFINER` are unchanged, and the migration is idempotent. Rolled-back suite: `supabase/tests/057_function_grants.sql` (107 checks: grants and settings, signed-out, member, DM and permission-gated reads, the RPCs, new-account profile creation, the forum counter triggers). No app code changes.
 
 ### PTSPH-215 — Build dist-main on push to main ✅ deployed 2026-12-10 (#47, #48)
 

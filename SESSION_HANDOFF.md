@@ -2,27 +2,28 @@
 
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
-**Updated**: 2026-12-10
-**Last session focus**: release of PTSPH-213, 214 and 215 (2026-12-10). Before that: PTSPH-211 and PTSPH-212, deployed 2026-11-24.
+**Updated**: 2026-12-16
+**Last session focus**: release of PTSPH-216 (2026-12-16). Before that: PTSPH-213, 214 and 215, deployed 2026-12-10.
 
 ---
 
 ## Start here
 
-1. **Live since 2026-12-10:** PTSPH-213 (sign in to apps with Protosphere, release 1), PTSPH-214 (dependency updates), PTSPH-215 (Build Dist trigger).
-   - **Path to `main`:** #44, #45 and #43 (docs) went into `development`; release #46 went to `main`. Its production build failed at startup, so PTSPH-215 followed: #47 into `development`, then release #48 to `main` (`3b93bcb`).
-   - **Build:** `dist-main` `3698be0`, live bundle `index-Dmf6aA5m.js`. Staging serves `dist-development` `e7e4351` (from `1e13e9d`), the same code.
-   - **Migration 056 on prod** (2026-12-10): applied after a drift check and a rolled-back dry run. The objects match staging, and prod's one integration has no OAuth settings yet.
-   - **Live check:** the home page loads without page errors; a signed-out `/oauth/consent?authorization_id=…` goes to `/login?redirect=` with the path kept.
-2. **PTSPH-213 is dormant until the OAuth server is on.** Per environment:
+1. **Live since 2026-12-16:** PTSPH-216, migration 057: `search_path` pinned on the public functions, and function `EXECUTE` narrowed to the roles that call each one. No app code changed.
+   - **Database:** applied to staging on 2026-12-11 and to prod on 2026-12-14 (`20261214230833 057_function_grants`). Each apply came after a drift check and a rolled-back run of `supabase/tests/057_function_grants.sql` (107/107). The database advisor's mutable-`search_path` warnings are gone.
+   - **Path to `main`:** #50 into `development` (`5860fc8`), then release #51 to `main` (`ef892a7`).
+   - **Build:** `dist-main` `83c26fb`. The live bundle is still `index-Dmf6aA5m.js`, because the app code didn't change. Staging serves `dist-development` `453882c` (from `5860fc8`).
+   - **Live check (2026-12-16):** the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
+2. **Live since 2026-12-10:** PTSPH-213 (sign in to apps with Protosphere, release 1), PTSPH-214 (dependency updates), PTSPH-215 (Build Dist trigger). Releases #46 and #48; migration 056 on prod.
+3. **PTSPH-213 is dormant until the OAuth server is on.** Per environment:
    - Dashboard → Authentication → OAuth Server on, Authorization Path `/oauth/consent`. It's appended to the Site URL, so check the Site URL.
    - Register each app under OAuth Apps: exact redirect URIs, confidential client.
    - Paste the client id in Admin → Integrations and decide "Trusted".
    - Chat-staging has it on (since 2026-12-04); prod doesn't yet. Hosted staging findings: the gateway wants an `apikey` on `/logout`, and hosted refuses OAuth tokens there, so an app's Protosphere session lasts until the member revokes the app (Settings → Connected apps).
    - **Local:** `config.toml` has `[auth.oauth_server] enabled = true`. `node scripts/oauth-dev-client.mjs create|list|delete` registers clients on the local stack.
-3. **PTSPH-215:** `build-dist.yml` runs on every push to `development` or `main`, and no longer on `pull_request_target`. GitHub blocks that trigger on public repositories by default. Each dist commit names the exact source SHA it was built from.
-4. **Contract:** the shared cookie, the sign-out marker and the OAuth consent flow are part of the cross-subdomain contract with Protocode Learn. If the marker's name, attributes or format change, change learn's reader too.
-5. **Live smoke checks still to do (maintainer):**
+4. **PTSPH-215:** `build-dist.yml` runs on every push to `development` or `main`, and no longer on `pull_request_target`. GitHub blocks that trigger on public repositories by default. Each dist commit names the exact source SHA it was built from.
+5. **Contract:** the shared cookie, the sign-out marker and the OAuth consent flow are part of the cross-subdomain contract with Protocode Learn. If the marker's name, attributes or format change, change learn's reader too.
+6. **Live smoke checks still to do (maintainer):**
    - as a non-admin member, a space with a required integration (the PTSPH-207 banner). First add a requirement to a space as its owner;
    - "Sign out" on one device keeps the other devices signed in (PTSPH-209).
 
@@ -32,7 +33,7 @@
 - Page images/links accept only `http(s)` (images also same-origin `blob:` / raster `data:`); other schemes render without the URL.
 - The only Tiptap component, `src/components/forum/PageEditor.vue`, is **not imported anywhere**. Mounted directly it works, but logs `[tiptap warn]: Duplicate extension names found: ['link']` (StarterKit v3 already bundles Link). Wire it up or delete it.
 - `npm audit --audit-level=high` runs in `quality.yml` only, not in `build-dist.yml`: a new advisory fails the quality check without blocking deploys.
-- The remote migration history records 050–056 under timestamp versions (the MCP's `apply_migration`), not `050`…`056`. `supabase db push` would try to re-apply them; run `supabase migration repair` first, or keep applying through the MCP.
+- The remote migration history records 050–057 under timestamp versions (the MCP's `apply_migration`, or the Management API for 057), not `050`…`057`. `supabase db push` would try to re-apply them; run `supabase migration repair` first, or keep applying through the MCP.
 
 ## Open, and why
 
@@ -52,7 +53,7 @@ Since PTSPH-211, both apps also share the sign-out marker `protocode-signout` (s
 
 ## Local tooling
 
-- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **056** (054–056 applied 2026-12-04 with `supabase migration up --local`) and runs the OAuth server. `supabase/tests/055_access_control_hardening.sql` expects a DB at 053 (drop its `\i` lines on a newer DB); `supabase/tests/056_oauth_integration_trust.sql` runs on 055 or later and rolls back.
+- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **057** (054–056 applied 2026-12-04 with `supabase migration up --local`; 057 with psql plus a `schema_migrations` row, because Supabase CLI 3.x rejects this `config.toml`) and runs the OAuth server. `supabase/tests/055_access_control_hardening.sql` expects a DB at 053 (drop its `\i` lines on a newer DB); `supabase/tests/056_oauth_integration_trust.sql` runs on 055 or later and rolls back; `supabase/tests/057_function_grants.sql` applies 057 twice and rolls back.
 - In Git Bash, prefix `docker exec … -f /tmp/x.sql` with `MSYS_NO_PATHCONV=1`.
 - Sanitiser tests run under jsdom (`// @vitest-environment jsdom`): happy-dom mis-iterates after node removal and leaves elements DOMPurify removed in real browsers.
 - `.mcp.json` MCP servers need `SUPABASE_CHAT_TOKEN`.
