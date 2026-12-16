@@ -134,6 +134,17 @@ describe('useAuth', () => {
       expect(mockLogout).not.toHaveBeenCalled()
     })
 
+    it('keeps the initial auth state loading until the listener reports a session', () => {
+      const { result, store } = mountComposable()
+      result.initAuthListener()
+      expect(store.loading).toBe(true)
+
+      const onSession = mockInit.mock.calls[0][0] as (session: unknown) => void
+      onSession({ user: { id: 'u1', email: 'a@b.com' }, access_token: 't' })
+      expect(store.loading).toBe(false)
+      expect(store.isAuthenticated).toBe(true)
+    })
+
     it('signs out locally on start, without publishing the session, when it was ended elsewhere', async () => {
       mockSignedOutElsewhere.mockReturnValue(true)
       mockLogout.mockRejectedValue(new Error('offline'))
@@ -144,6 +155,17 @@ describe('useAuth', () => {
       expect(mockLogoutGlobal).not.toHaveBeenCalled()
       await vi.waitFor(() => expect(mockResetAppToLogin).toHaveBeenCalledOnce())
       expect(store.isAuthenticated).toBe(false)
+    })
+
+    it('settles the initial auth state as signed out when the session was ended elsewhere', async () => {
+      mockSignedOutElsewhere.mockReturnValue(true)
+      mockLogout.mockResolvedValue(undefined)
+      const { result, store } = mountComposable()
+      result.initAuthListener()
+      // Known at once, before the sign-out request has finished.
+      expect(store.loading).toBe(false)
+      expect(store.isAuthenticated).toBe(false)
+      await vi.waitFor(() => expect(mockResetAppToLogin).toHaveBeenCalledOnce())
     })
 
     it('starts only one sign-out when several events arrive together', async () => {
