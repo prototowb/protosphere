@@ -145,13 +145,20 @@ const router = createRouter({
   ],
 })
 
-export function authGuard(to: RouteLocationNormalized): boolean | RouteLocationRaw {
+export async function authGuard(to: RouteLocationNormalized): Promise<boolean | RouteLocationRaw> {
   const authStore = useAuthStore()
-
-  // While loading auth state, allow navigation (prevents flash)
-  if (authStore.loading) return true
-
   const isPublic = publicRoutes.includes(to.name as string)
+
+  // On a direct load or reload the session is still being restored.
+  if (authStore.loading) {
+    // Public pages open straight away, as before: some of them (password
+    // reset, invite and bridge links) arrive with a session that is set up
+    // during this load, and must not be sent elsewhere while it is.
+    if (isPublic) return true
+    // Other pages wait for the initial auth state, so they never mount
+    // signed out, and a signed-in visitor never sees the login page.
+    await authStore.whenLoaded()
+  }
 
   // Redirect unauthenticated users to login
   if (!authStore.isAuthenticated && !isPublic) {

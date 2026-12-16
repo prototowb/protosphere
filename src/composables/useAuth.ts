@@ -78,8 +78,12 @@ export function useAuth() {
       followSignOutElsewhere()
     })
     // On start, don't publish a session that has already ended elsewhere;
-    // the sign-out reloads the app at /login.
-    if (followSignOutElsewhere()) return
+    // the sign-out reloads the app at /login. Until then the visitor counts
+    // as signed out, so pages that need a session don't wait for one.
+    if (followSignOutElsewhere()) {
+      authStore.loading = false
+      return
+    }
 
     backend.auth.init((session) => {
       authStore.setSession(session)
