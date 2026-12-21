@@ -13,7 +13,9 @@
 --   MSYS_NO_PATHCONV=1 docker exec supabase_db_protocode-chat psql -U postgres -d postgres -tA -f /tmp/t056.sql
 --
 -- Every line of output should start with PASS. Requires the local DB at 055
--- or later, a community owner and one ordinary member.
+-- or later, a community owner and one ordinary member. From 058 the RLS
+-- helpers live in schema private: there, change the fixture's
+-- public.is_registration_moderator to private.is_registration_moderator.
 
 \set ON_ERROR_STOP on
 \set QUIET on

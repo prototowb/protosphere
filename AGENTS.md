@@ -65,6 +65,10 @@ Before starting ANY development task, verify:
 6. **ALWAYS read existing files before modifying** - use Read tool first
 7. **CREATE a PR from `development` → `main`** after milestones, critical fixes, significant feature releases, or security updates — see BRANCHING.md § "Promoting development to main" for when and how
 
+### Database conventions
+
+- RLS helper functions live in schema `private` (see PROJECT_ARCHITECTURE.md § "Policy helper functions"). Call them schema-qualified, e.g. `private.is_server_member(server_id, auth.uid())`, and never add `private` to the API's exposed schemas.
+
 ### Agent Self-Configuration Protocol
 
 > ⚠ **YOUR CONFIG FILE IS A POINTER, NOT A DOCUMENT.**

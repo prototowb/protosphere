@@ -265,7 +265,17 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 
 ### Policy Summary (v2 — M11/M15)
 
-RLS policies will use `user_has_permission(server_id, user_id, permission_bit)` function that queries `user_roles` + `roles` + `channel_role_overrides` to evaluate permissions from the bitfield system.
+RLS policies use the `private.user_has_permission(server_id, user_id, permission_bit)` function that queries `user_roles` + `roles` + `channel_role_overrides` to evaluate permissions from the bitfield system.
+
+### Policy helper functions (schema `private`, migration 058)
+
+`is_server_member`, `has_role_or_above`, `is_dm_member`, `user_has_permission` and `is_registration_moderator` are building blocks for RLS policies, not part of the app's API. They live in schema `private`, which the Data API does not serve.
+
+- Call them schema-qualified in new policies and functions, e.g. `private.is_server_member(server_id, auth.uid())`. An unqualified call fails when the policy is created.
+- Existing policies refer to them by OID, so moving them didn't change any policy.
+- EXECUTE stays granted to the roles whose policies call them: Postgres checks it as the querying role when it evaluates a policy.
+- `authenticated` and `service_role` have USAGE on `private`, because the `profiles` guard trigger (`guard_profile_update`) resolves `private.is_registration_moderator` by name at run time. `anon` has none.
+- Never add `private` to the API's exposed schemas (`[api] schemas` in `supabase/config.toml`, and the dashboard's API settings on hosted projects).
 
 ---
 
