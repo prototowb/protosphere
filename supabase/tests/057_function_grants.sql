@@ -13,8 +13,12 @@
 --   MSYS_NO_PATHCONV=1 docker exec supabase_db_protocode-chat psql -U postgres -d postgres -tA -f /tmp/t057.sql
 --
 -- Every line of output should start with PASS. Requires a database at 056 or
--- later with one space owner (a member holding the space's administrator
+-- 057 with one space owner (a member holding the space's administrator
 -- role) whose space has a channel, and one other profile outside that space.
+--
+-- Historical suite: it does not run on a database at 058 or later, where the
+-- RLS helpers live in schema private. supabase/tests/058_rls_helpers_private_schema.sql
+-- covers the helpers from there.
 
 \set ON_ERROR_STOP on
 \set QUIET on
