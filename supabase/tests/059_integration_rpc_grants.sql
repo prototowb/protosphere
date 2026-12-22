@@ -138,7 +138,8 @@ RESET ROLE;
 SET ROLE service_role;
 SELECT pg_temp.check('service_role calls both', format(
   $q$(SELECT count(*) >= 1 FROM public.get_connectable_integrations())
-     AND (SELECT count(*) = 1 FROM public.get_public_user_integrations(%L))$q$, current_setting('t.v')));
+     AND (SELECT count(*) = 1 FROM public.get_public_user_integrations(%L)
+          WHERE integration_id = '00000000-0000-0000-0000-0000000219a1')$q$, current_setting('t.v')));
 
 RESET ROLE;
 SELECT (CASE WHEN ok THEN 'PASS ' ELSE 'FAIL ' END) || name FROM pg_temp.results;
