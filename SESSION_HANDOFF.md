@@ -2,28 +2,34 @@
 
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
-**Updated**: 2026-12-16
-**Last session focus**: release of PTSPH-216 (2026-12-16). Before that: PTSPH-213, 214 and 215, deployed 2026-12-10.
+**Updated**: 2026-12-21
+**Last session focus**: release of PTSPH-217 (2026-12-17). Before that: PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
 
 ---
 
 ## Start here
 
-1. **Live since 2026-12-16:** PTSPH-216, migration 057: `search_path` pinned on the public functions, and function `EXECUTE` narrowed to the roles that call each one. No app code changed.
+1. **Live since 2026-12-17:** PTSPH-217, the router guard waits for the initial auth state.
+   - Protected routes wait until the stored session has loaded (public routes still pass at once). Signed out, a direct load goes to `/login?redirect=<path>` before the page mounts. Signed in, there's no login flash or error state while a token refresh runs. After 10 s (`AUTH_LOADING_TIMEOUT_MS` in `src/stores/auth.ts`) the visitor counts as signed out, and a late session still signs them in. While waiting, the screen is blank; a splash would be a separate UX ticket.
+   - **Behaviour change:** a signed-out direct load of an unknown path or of `/invite/:code` now goes to `/login?redirect=`. `/404` itself still renders.
+   - **Path to `main`:** #53 into `development` (`87c7f63`), then release #54 to `main` (`a6465b9`). Staging check before the release: 24/24.
+   - **Build:** `dist-main` `4a27418` (bundle `index-DYZzI6Pg.js`); staging `dist-development` `96ddce6` (from `87c7f63`).
+   - **Live check (2026-12-21):** the home page loads without page errors; signed-out direct loads of `/settings/profile`, `/u/:username`, `/invite/:code` and `/oauth/consent?…` redirect to `/login?redirect=` with the path kept, before the page mounts.
+2. **Live since 2026-12-16:** PTSPH-216, migration 057: `search_path` pinned on the public functions, and function `EXECUTE` narrowed to the roles that call each one. No app code changed.
    - **Database:** applied to staging on 2026-12-11 and to prod on 2026-12-14 (`20261214230833 057_function_grants`). Each apply came after a drift check and a rolled-back run of `supabase/tests/057_function_grants.sql` (107/107). The database advisor's mutable-`search_path` warnings are gone.
    - **Path to `main`:** #50 into `development` (`5860fc8`), then release #51 to `main` (`ef892a7`).
    - **Build:** `dist-main` `83c26fb`. The live bundle is still `index-Dmf6aA5m.js`, because the app code didn't change. Staging serves `dist-development` `453882c` (from `5860fc8`).
    - **Live check (2026-12-16):** the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
-2. **Live since 2026-12-10:** PTSPH-213 (sign in to apps with Protosphere, release 1), PTSPH-214 (dependency updates), PTSPH-215 (Build Dist trigger). Releases #46 and #48; migration 056 on prod.
-3. **PTSPH-213 is dormant until the OAuth server is on.** Per environment:
+3. **Live since 2026-12-10:** PTSPH-213 (sign in to apps with Protosphere, release 1), PTSPH-214 (dependency updates), PTSPH-215 (Build Dist trigger). Releases #46 and #48; migration 056 on prod.
+4. **PTSPH-213 is dormant until the OAuth server is on.** Per environment:
    - Dashboard → Authentication → OAuth Server on, Authorization Path `/oauth/consent`. It's appended to the Site URL, so check the Site URL.
    - Register each app under OAuth Apps: exact redirect URIs, confidential client.
    - Paste the client id in Admin → Integrations and decide "Trusted".
    - Chat-staging has it on (since 2026-12-04); prod doesn't yet. Hosted staging findings: the gateway wants an `apikey` on `/logout`, and hosted refuses OAuth tokens there, so an app's Protosphere session lasts until the member revokes the app (Settings → Connected apps).
    - **Local:** `config.toml` has `[auth.oauth_server] enabled = true`. `node scripts/oauth-dev-client.mjs create|list|delete` registers clients on the local stack.
-4. **PTSPH-215:** `build-dist.yml` runs on every push to `development` or `main`, and no longer on `pull_request_target`. GitHub blocks that trigger on public repositories by default. Each dist commit names the exact source SHA it was built from.
-5. **Contract:** the shared cookie, the sign-out marker and the OAuth consent flow are part of the cross-subdomain contract with Protocode Learn. If the marker's name, attributes or format change, change learn's reader too.
-6. **Live smoke checks still to do (maintainer):**
+5. **PTSPH-215:** `build-dist.yml` runs on every push to `development` or `main`, and no longer on `pull_request_target`. GitHub blocks that trigger on public repositories by default. Each dist commit names the exact source SHA it was built from.
+6. **Contract:** the shared cookie, the sign-out marker and the OAuth consent flow are part of the cross-subdomain contract with Protocode Learn. If the marker's name, attributes or format change, change learn's reader too.
+7. **Live smoke checks still to do (maintainer):**
    - as a non-admin member, a space with a required integration (the PTSPH-207 banner). First add a requirement to a space as its owner;
    - "Sign out" on one device keeps the other devices signed in (PTSPH-209).
 

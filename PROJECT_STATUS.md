@@ -15,9 +15,10 @@ local_supabase: true
 session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session"
 ```
 
-**Latest deploy state (2026-12-16)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `83c26fb`, built from `ef892a7` (release #51): PTSPH-216 on top of PTSPH-206…215. staging-chat.protocode.xyz serves `dist-development` `453882c`, built from `5860fc8`, the same code.
-- **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered. Live check 2026-12-16: the home page loads without page errors; a signed-out `/oauth/consent?…` goes to `/login?redirect=` with the path kept.
+**Latest deploy state (2026-12-21)**:
+- **Live:** chat.protocode.xyz serves `dist-main` `4a27418`, built from `a6465b9` (release #54): PTSPH-217 on top of PTSPH-206…216. staging-chat.protocode.xyz serves `dist-development` `96ddce6`, built from `87c7f63`, the same code.
+- **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
+- **Live check 2026-12-21** (bundle `index-DYZzI6Pg.js`): the home page loads without page errors; signed-out direct loads of `/settings/profile`, `/u/:username`, `/invite/:code` and `/oauth/consent?…` go to `/login?redirect=` with the path kept, before the page mounts.
 - Migrations 050–057 are applied to both Supabase projects. 057 went to staging on 2026-12-11 and to prod on 2026-12-14, each after a drift check and a rolled-back run of its test suite.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
@@ -53,6 +54,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 ---
 
 ## Active Tickets
+
+### PTSPH-217 — Wait for the initial auth state before guarding routes ✅ deployed 2026-12-17 (#53, #54)
+
+The router guard waits for the stored session to load before it decides on a protected route. Public routes (login, register, password reset, invite and auth-bridge links) still pass at once. A signed-out direct load of a protected page goes to `/login?redirect=<path>` before the page mounts; a signed-in load no longer flashes the login page or an error while the session restores. If the auth state isn't known after 10 s (`AUTH_LOADING_TIMEOUT_MS`), the visitor counts as signed out; a session that arrives later still signs them in. A session ended in a sibling app at start settles as signed out at once. Behaviour change: a signed-out direct load of an unknown path or of `/invite/:code` now goes to `/login?redirect=` (in-app navigation already did). Tests: `src/test/lib/router-guard.test.ts`, `src/test/stores/auth.test.ts`, `src/test/composables/useAuth.test.ts` (558 tests in total). Staging check before the release: 24/24.
 
 ### PTSPH-216 — Function grants and search_path ✅ deployed 2026-12-16 (#50, #51)
 

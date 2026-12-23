@@ -15,6 +15,8 @@
 -- Every line of output should start with PASS. (If the local DB is already at
 -- 054+, drop the two \i lines.) Requires at least one community owner, one
 -- space owner, two ordinary members and one message in the local data.
+-- Historical suite: from 058 the RLS helpers live in schema private, so on a
+-- database at 058 or later its public.is_registration_moderator calls fail.
 
 \set ON_ERROR_STOP on
 \set QUIET on
