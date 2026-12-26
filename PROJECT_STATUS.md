@@ -15,11 +15,11 @@ local_supabase: true
 session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session"
 ```
 
-**Latest deploy state (2026-12-21)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `4a27418`, built from `a6465b9` (release #54): PTSPH-217 on top of PTSPH-206…216. staging-chat.protocode.xyz serves `dist-development` `96ddce6`, built from `87c7f63`, the same code.
+**Latest deploy state (2026-12-26)**:
+- **Live:** chat.protocode.xyz serves `dist-main` `546f5dc0`, built from `c17f2163` (release #58): PTSPH-218 and PTSPH-219 on top of PTSPH-206…217. staging-chat.protocode.xyz serves `dist-development` `25dbe4c2`, built from `5bfdd9f2`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
-- **Live check 2026-12-21** (bundle `index-DYZzI6Pg.js`): the home page loads without page errors; signed-out direct loads of `/settings/profile`, `/u/:username`, `/invite/:code` and `/oauth/consent?…` go to `/login?redirect=` with the path kept, before the page mounts.
-- Migrations 050–057 are applied to both Supabase projects. 057 went to staging on 2026-12-11 and to prod on 2026-12-14, each after a drift check and a rolled-back run of its test suite.
+- **Live check 2026-12-26** (bundle `index-DYZzI6Pg.js`, unchanged): the home, login and register pages render without errors; signed-out direct loads of protected pages go to `/login?redirect=` with the path kept.
+- Migrations 050–059 are applied to both Supabase projects. 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -54,6 +54,14 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 ---
 
 ## Active Tickets
+
+### PTSPH-218 — RLS helper functions in schema `private` ✅ deployed 2026-12-23 (#56, #58)
+
+Migration **058** moves `is_server_member`, `has_role_or_above`, `is_dm_member`, `user_has_permission` and `is_registration_moderator` from `public` to `private`, which the Data API does not serve. Policies refer to functions by OID, so all 44 that use them are unchanged. `guard_profile_update` now calls `private.is_registration_moderator`. New policies must use the schema-qualified names. Rolled-back suite: `supabase/tests/058_rls_helpers_private_schema.sql` (90 checks). No app code changes.
+
+### PTSPH-219 — Integration RPCs for signed-in callers ✅ deployed 2026-12-23 (#57, #58)
+
+Migration **059** makes `get_connectable_integrations` and `get_public_user_integrations` callable by `authenticated` and `service_role` only. Possible since PTSPH-217, because every caller now runs with a session. Rolled-back suite: `supabase/tests/059_integration_rpc_grants.sql` (14 checks). No app code changes.
 
 ### PTSPH-217 — Wait for the initial auth state before guarding routes ✅ deployed 2026-12-17 (#53, #54)
 
