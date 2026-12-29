@@ -1,7 +1,8 @@
-import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessageMember, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement } from '@/lib/types'
+import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessageMember, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 import type { AuthSession, Backend } from './types'
 import { serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
 import { isFieldVisibleTo } from '@/lib/integrations'
+import { isUuid, isValidSlug, publishRequirements } from '@/lib/boards'
 
 const KEYS = {
   users: 'protosphere_users',
@@ -38,6 +39,8 @@ const KEYS = {
   user_integrations: 'protosphere_user_integrations',
   user_field_visibility: 'protosphere_user_field_visibility',
   space_integration_reqs: 'protosphere_space_integration_reqs',
+  boards: 'protosphere_boards',
+  board_items: 'protosphere_board_items',
 } as const
 
 interface StoredUser {
@@ -63,6 +66,44 @@ function writeJson(key: string, value: unknown): void {
 function generateInviteCode(): string {
   return Math.random().toString(36).substring(2, 10)
 }
+
+// ── Boards ───────────────────────────────────────────────────────────────────
+
+const readBoards = () => readJson<Board[]>(KEYS.boards, [])
+const itemsOf = (boardId: string) =>
+  readJson<BoardItem[]>(KEYS.board_items, []).filter((i) => i.board_id === boardId).sort((a, b) => a.position - b.position)
+const currentUserId = () => readJson<AuthSession | null>(KEYS.session, null)?.user.id ?? ''
+
+/** Same codes as the database, see lib/boards.ts boardErrorMessage(). */
+function boardError(code: string, message: string): Error {
+  return Object.assign(new Error(message), { code })
+}
+
+function findBoard(id: string, status?: Board['status']): Board {
+  const board = readBoards().find((b) => b.id === id && (!status || b.status === status))
+  if (!board) throw boardError('P0002', 'board not found')
+  return board
+}
+
+function changeBoard(id: string, updates: Partial<Board>, from?: Board['status']): Board {
+  const board: Board = { ...findBoard(id, from), ...updates, updated_at: new Date().toISOString() }
+  if (board.status === 'published' && !board.intro.trim()) throw boardError('23514', 'a published board needs an introduction')
+  writeJson(KEYS.boards, readBoards().map((b) => (b.id === id ? board : b)))
+  return board
+}
+
+function requirePublishable(intro: string, items: { note: string }[]): void {
+  const [introduction, count, notes] = publishRequirements(intro, items)
+  if (!introduction!.met) throw boardError('23514', 'a published board needs an introduction')
+  if (!count!.met) throw boardError('23514', 'a published board needs at least three sources')
+  if (!notes!.met) throw boardError('23514', 'a published board needs a note on every source')
+}
+
+function boardOwner(board: Board): Profile {
+  return readJson<Record<string, Profile>>(KEYS.profiles, {})[board.owner_id]!
+}
+
+const boardSummary = (board: Board): BoardSummary => ({ ...board, owner: boardOwner(board), item_count: itemsOf(board.id).length })
 
 export function createLocalBackend(): Backend {
   let sessionCallback: ((session: AuthSession | null) => void) | null = null
@@ -114,7 +155,7 @@ export function createLocalBackend(): Backend {
           const community: CommunitySettings = stored ?? {
             id: 'local', name: 'My Community', description: '', logo_url: null,
             banner_url: null, registration_mode: 'open', rules: '', welcome_message: '',
-            setup_complete: false, owner_id: null, created_at: now2, updated_at: now2,
+            setup_complete: false, owner_id: null, home_space_id: null, created_at: now2, updated_at: now2,
           }
           writeJson(KEYS.community, { ...community, owner_id: id, updated_at: now2 })
         }
@@ -1019,6 +1060,7 @@ export function createLocalBackend(): Backend {
           welcome_message: '',
           setup_complete: false,
           owner_id: null,
+          home_space_id: null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }
@@ -1032,7 +1074,7 @@ export function createLocalBackend(): Backend {
         const current: CommunitySettings = stored ?? {
           id: 'local', name: 'My Community', description: '', logo_url: null,
           banner_url: null, registration_mode: 'open', rules: '', welcome_message: '',
-          setup_complete: false, owner_id: null, created_at: now, updated_at: now,
+          setup_complete: false, owner_id: null, home_space_id: null, created_at: now, updated_at: now,
         }
         const updated: CommunitySettings = { ...current, ...updates, updated_at: now }
         writeJson(KEYS.community, updated)
@@ -1623,6 +1665,114 @@ export function createLocalBackend(): Backend {
       async getRsvps(eventId) {
         const rsvps = readJson<EventRsvp[]>(KEYS.event_rsvps, [])
         return rsvps.filter((r) => r.event_id === eventId)
+      },
+    },
+
+    // Single-browser mode: everybody is their own administrator, so only the
+    // rules about a board's content are repeated here, not the permissions.
+    boards: {
+      async listPublished() {
+        return readBoards()
+          .filter((b) => b.status === 'published')
+          .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
+          .map(boardSummary)
+      },
+
+      async listOwn(userId) {
+        return readBoards()
+          .filter((b) => b.owner_id === userId)
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .map(boardSummary)
+      },
+
+      async listHidden() {
+        return readBoards().filter((b) => b.status === 'hidden').map(boardSummary)
+      },
+
+      async get(idOrSlug) {
+        const board = readBoards().find((b) => (isUuid(idOrSlug) ? b.id === idOrSlug : b.slug === idOrSlug))
+        if (!board) return null
+        return { ...board, owner: boardOwner(board), items: itemsOf(board.id) } satisfies BoardWithItems
+      },
+
+      async create({ space_id, title }) {
+        const now = new Date().toISOString()
+        const board: Board = {
+          id: crypto.randomUUID(), space_id, owner_id: currentUserId(), title, intro: '', status: 'private', slug: null,
+          copied_from: null, copied_from_title: null, discussion_id: null, published_at: null, created_at: now, updated_at: now,
+        }
+        writeJson(KEYS.boards, [...readBoards(), board])
+        return board
+      },
+
+      async update(id, updates) {
+        return changeBoard(id, updates)
+      },
+
+      async saveItems(id, items) {
+        const board = findBoard(id)
+        if (board.status === 'published') requirePublishable(board.intro, items)
+        const created_at = new Date().toISOString()
+        const others = readJson<BoardItem[]>(KEYS.board_items, []).filter((i) => i.board_id !== id)
+        writeJson(KEYS.board_items, [...others, ...items.map((item) => ({ ...item, board_id: id, created_at }))])
+        changeBoard(id, {})
+      },
+
+      async delete(id) {
+        findBoard(id)
+        writeJson(KEYS.boards, readBoards().filter((b) => b.id !== id))
+        writeJson(KEYS.board_items, readJson<BoardItem[]>(KEYS.board_items, []).filter((i) => i.board_id !== id))
+      },
+
+      async publish(id, slug) {
+        const board = findBoard(id)
+        const address = board.slug ?? slug
+        if (board.status !== 'private') throw boardError('22023', 'only a private board can be published')
+        if (!address || !isValidSlug(address)) throw boardError('23514', 'a board needs an address to be published')
+        if (readBoards().some((b) => b.id !== id && b.slug === address)) throw boardError('23505', 'address taken')
+        requirePublishable(board.intro, itemsOf(id))
+        changeBoard(id, { status: 'published', slug: address, published_at: board.published_at ?? new Date().toISOString() })
+        return address
+      },
+
+      async unpublish(id) {
+        changeBoard(id, { status: 'private' }, 'published')
+      },
+
+      async hide(id) {
+        changeBoard(id, { status: 'hidden' }, 'published')
+      },
+
+      async restore(id) {
+        requirePublishable(findBoard(id).intro, itemsOf(id))
+        changeBoard(id, { status: 'published' }, 'hidden')
+      },
+
+      async copy(id) {
+        const original = findBoard(id, 'published')
+        const copy: Board = {
+          ...(await this.create({ space_id: original.space_id, title: original.title })),
+          intro: original.intro, copied_from: original.id, copied_from_title: original.title,
+        }
+        writeJson(KEYS.boards, readBoards().map((b) => (b.id === copy.id ? copy : b)))
+        await this.saveItems(copy.id, itemsOf(id).map((item) => ({ ...item, id: crypto.randomUUID() })))
+        return copy.id
+      },
+
+      async discuss(id, body) {
+        const board = findBoard(id, 'published')
+        const posts = readJson<ForumPost[]>('protosphere_forum_posts', [])
+        const existing = posts.find((p) => p.id === board.discussion_id && !p.is_deleted)
+        if (existing) return existing.id
+        const now = new Date().toISOString()
+        const post: ForumPost = {
+          id: crypto.randomUUID(), space_id: board.space_id, source_message_id: null, type: 'thread', title: board.title, body,
+          content: null, vote_score: 0, is_deleted: false, created_by: currentUserId(), marked_by: null, updated_by: null,
+          created_at: now, updated_at: now,
+        }
+        writeJson('protosphere_forum_posts', [...posts, post])
+        changeBoard(id, { discussion_id: post.id })
+        return post.id
       },
     },
 

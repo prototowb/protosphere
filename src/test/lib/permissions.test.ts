@@ -37,6 +37,18 @@ describe('hasPermission', () => {
   })
 })
 
+describe('PUBLISH_BOARDS', () => {
+  it('has the bit the database checks (migration 065)', () => {
+    expect(Permission.PUBLISH_BOARDS).toBe(68719476736n)
+  })
+
+  it('is given by hand: no preset but administrator includes it', () => {
+    const { ADMINISTRATOR, ADMIN, MODERATOR, MEMBER } = PermissionPresets
+    expect([ADMIN, MODERATOR, MEMBER].some((p) => hasPermission(p, Permission.PUBLISH_BOARDS))).toBe(false)
+    expect(hasPermission(ADMINISTRATOR, Permission.PUBLISH_BOARDS)).toBe(true)
+  })
+})
+
 describe('mergePermissions', () => {
   it('returns 0n for empty array', () => {
     expect(mergePermissions([])).toBe(0n)

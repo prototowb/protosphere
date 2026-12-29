@@ -470,6 +470,98 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         expect(unpinned.find((m) => m.id === msg.id)).toBeUndefined()
       })
     })
+
+    // ── boards ────────────────────────────────────────────────────────────────
+
+    describe('boards', () => {
+      let b: Backend
+      let ownerId: string
+      let spaceId: string
+      const row = (n: number, note = 'why') => ({ id: crypto.randomUUID(), url: 'https://example.org/', title: `t${n}`, note, section: null, position: n })
+      const three = () => [row(0), row(1), row(2)]
+
+      beforeEach(async () => {
+        b = getBackend()
+        await b.auth.register('owner@b.com', 'pass', 'owner')
+        ownerId = (await b.community.get()).owner_id!
+        spaceId = (await b.servers.create({ name: 'Home' }, ownerId)).id
+      })
+
+      async function published(slug = 'my-board') {
+        const board = await b.boards.create({ space_id: spaceId, title: 'Mine' })
+        await b.boards.update(board.id, { intro: 'hello' })
+        await b.boards.saveItems(board.id, three())
+        await b.boards.publish(board.id, slug)
+        return board.id
+      }
+
+      it('starts private and is listed for its owner only', async () => {
+        const board = await b.boards.create({ space_id: spaceId, title: 'Mine' })
+        expect(board).toMatchObject({ status: 'private', owner_id: ownerId, slug: null })
+        expect((await b.boards.listOwn(ownerId)).map((x) => x.id)).toEqual([board.id])
+        expect(await b.boards.listPublished()).toEqual([])
+      })
+
+      it('saveItems replaces the items and keeps their order', async () => {
+        const board = await b.boards.create({ space_id: spaceId, title: 'Mine' })
+        const [x, y, z] = three()
+        await b.boards.saveItems(board.id, [x!, y!, z!])
+        await b.boards.saveItems(board.id, [{ ...z!, position: 0 }, { ...x!, position: 1 }])
+        expect((await b.boards.get(board.id))!.items.map((i) => i.title)).toEqual(['t2', 't0'])
+        await b.boards.saveItems(board.id, [])
+        expect((await b.boards.get(board.id))!.items).toEqual([])
+      })
+
+      it('publishes only a complete board, under an address that is kept', async () => {
+        const board = await b.boards.create({ space_id: spaceId, title: 'Mine' })
+        await expect(b.boards.publish(board.id, 'my-board')).rejects.toMatchObject({ code: '23514' })
+        const id = await published()
+        expect(await b.boards.get('my-board')).toMatchObject({ id, status: 'published', owner: { username: 'owner' } })
+        expect((await b.boards.listPublished())[0]).toMatchObject({ id, item_count: 3 })
+        await b.boards.unpublish(id)
+        expect(await b.boards.publish(id)).toBe('my-board')
+        await expect(published()).rejects.toMatchObject({ code: '23505' })
+      })
+
+      it('keeps a published board complete', async () => {
+        const id = await published()
+        await expect(b.boards.saveItems(id, [row(0), row(1)])).rejects.toMatchObject({ code: '23514' })
+        await expect(b.boards.saveItems(id, [row(0), row(1), row(2, ' ')])).rejects.toMatchObject({ code: '23514' })
+        await expect(b.boards.update(id, { intro: ' ' })).rejects.toMatchObject({ code: '23514' })
+      })
+
+      it('hides and restores', async () => {
+        const id = await published()
+        await b.boards.hide(id)
+        expect(await b.boards.listPublished()).toEqual([])
+        expect((await b.boards.listHidden()).map((x) => x.id)).toEqual([id])
+        await expect(b.boards.publish(id)).rejects.toThrow()
+        await b.boards.restore(id)
+        expect((await b.boards.get(id))!.status).toBe('published')
+      })
+
+      it('copies into a private board that credits the original', async () => {
+        const id = await published()
+        const copyId = await b.boards.copy(id)
+        const copy = await b.boards.get(copyId)
+        expect(copy).toMatchObject({ status: 'private', slug: null, copied_from: id, copied_from_title: 'Mine', intro: 'hello' })
+        expect(copy!.items).toHaveLength(3)
+        await expect(b.boards.copy(copyId)).rejects.toMatchObject({ code: 'P0002' })
+      })
+
+      it('opens one discussion per board', async () => {
+        const id = await published()
+        const postId = await b.boards.discuss(id, 'about it')
+        expect(await b.boards.discuss(id, 'again')).toBe(postId)
+        expect((await b.forum.listBySpace(spaceId)).map((p) => p.title)).toEqual(['Mine'])
+      })
+
+      it('is gone after deleting', async () => {
+        const id = await published()
+        await b.boards.delete(id)
+        expect(await b.boards.get(id)).toBeNull()
+      })
+    })
   })
 }
 

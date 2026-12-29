@@ -1,4 +1,4 @@
-import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, SpaceVisibility, SpaceType, AuditLog, AuditLogAction, Report, ReportCategory, ReportStatus, Mute, AutomodRule, Poll, PollOption, PollVote, PollWithResults, AppEvent, EventRsvp, RsvpStatus, CommunityInvite, CommunityInviteUsage, NotificationPreference, NotificationLevel, DmNotificationPreference, ForumPost, ForumPostType, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, FieldVisibility, SpaceIntegrationRequirement, AuthBridgeResult } from '@/lib/types'
+import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, SpaceVisibility, SpaceType, AuditLog, AuditLogAction, Report, ReportCategory, ReportStatus, Mute, AutomodRule, Poll, PollOption, PollVote, PollWithResults, AppEvent, EventRsvp, RsvpStatus, CommunityInvite, CommunityInviteUsage, NotificationPreference, NotificationLevel, DmNotificationPreference, ForumPost, ForumPostType, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, FieldVisibility, SpaceIntegrationRequirement, AuthBridgeResult, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 
 export interface AuthUser {
   id: string
@@ -105,7 +105,7 @@ export interface Backend {
   }
   community: {
     get(): Promise<CommunitySettings>
-    update(updates: Partial<Pick<CommunitySettings, 'name' | 'description' | 'logo_url' | 'banner_url' | 'registration_mode' | 'rules' | 'welcome_message' | 'setup_complete' | 'owner_id'>>): Promise<CommunitySettings>
+    update(updates: Partial<Pick<CommunitySettings, 'name' | 'description' | 'logo_url' | 'banner_url' | 'registration_mode' | 'rules' | 'welcome_message' | 'setup_complete' | 'owner_id' | 'home_space_id'>>): Promise<CommunitySettings>
   }
   roles: {
     list(serverId: string): Promise<Role[]>
@@ -126,7 +126,7 @@ export interface Backend {
   reports: {
     // reporter_profile = the user who filed the report; reviewer_profile = the mod who reviewed it
     list(serverId?: string | null, status?: ReportStatus, offset?: number, limit?: number): Promise<Array<Report & { reporter_profile: Profile; reviewer_profile: Profile | null }>>
-    create(data: { reporter_id: string; reported_type: 'message' | 'user'; reported_id: string; server_id?: string | null; category: ReportCategory; description: string }): Promise<Report>
+    create(data: { reporter_id: string; reported_type: Report['reported_type']; reported_id: string; server_id?: string | null; category: ReportCategory; description: string }): Promise<Report>
     update(id: string, updates: { status?: ReportStatus; reviewed_by?: string | null; resolution?: string }): Promise<Report>
   }
   mutes: {
@@ -164,6 +164,30 @@ export interface Backend {
     reactToComment(commentId: string, userId: string, emoji: string): Promise<ForumCommentReaction>
     removeCommentReaction(commentId: string, userId: string, emoji: string): Promise<void>
     listCommentReactions(postId: string): Promise<ForumCommentReaction[]>
+  }
+  boards: {
+    /** Published boards, newest first. */
+    listPublished(): Promise<BoardSummary[]>
+    /** The user's own boards, last changed first. */
+    listOwn(userId: string): Promise<BoardSummary[]>
+    /** Boards a moderator has hidden: the user's own, or those they moderate. */
+    listHidden(): Promise<BoardSummary[]>
+    /** By id or by address (slug). Null if there is none or it isn't visible to the user. */
+    get(idOrSlug: string): Promise<BoardWithItems | null>
+    create(data: { space_id: string; title: string }): Promise<Board>
+    update(id: string, updates: Partial<Pick<Board, 'title' | 'intro'>>): Promise<Board>
+    /** Replaces the board's items with these. */
+    saveItems(id: string, items: Omit<BoardItem, 'board_id' | 'created_at'>[]): Promise<void>
+    delete(id: string): Promise<void>
+    /** The address is needed the first time only. Returns the board's address. */
+    publish(id: string, slug?: string): Promise<string>
+    unpublish(id: string): Promise<void>
+    hide(id: string): Promise<void>
+    restore(id: string): Promise<void>
+    /** Returns the id of the new private board. */
+    copy(id: string): Promise<string>
+    /** The board's forum thread; starts it with `body` if there is none yet. Returns the post's id. */
+    discuss(id: string, body: string): Promise<string>
   }
   polls: {
     create(channelId: string, question: string, options: string[], createdBy: string): Promise<Poll & { options: PollOption[] }>

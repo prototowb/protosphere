@@ -63,6 +63,7 @@ export interface CommunitySettings {
   welcome_message: string
   setup_complete: boolean
   owner_id: string | null  // first registered user / community admin
+  home_space_id: string | null  // the space whose roles decide who may publish boards
   created_at: string
   updated_at: string
 }
@@ -213,17 +214,52 @@ export type AuditLogAction =
   | 'server.update'
   | 'mute.add'
   | 'mute.remove'
+  | 'board.hide'
+  | 'board.restore'
 
 export interface AuditLog {
   id: string
   server_id: string | null
   actor_id: string
   action: AuditLogAction
-  target_type: 'member' | 'message' | 'channel' | 'role' | 'server'
+  target_type: 'member' | 'message' | 'channel' | 'role' | 'server' | 'board'
   target_id: string
   details: Record<string, unknown>
   created_at: string
 }
+
+export type BoardStatus = 'private' | 'published' | 'hidden'
+
+export interface Board {
+  id: string
+  space_id: string
+  owner_id: string
+  title: string
+  intro: string
+  status: BoardStatus
+  slug: string | null  // last part of the public address, from the first publication on
+  copied_from: string | null
+  copied_from_title: string | null
+  discussion_id: string | null
+  published_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BoardItem {
+  id: string
+  board_id: string
+  url: string
+  title: string
+  note: string
+  section: string | null
+  position: number
+  created_at: string
+}
+
+export type BoardOwner = Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_url'>
+export type BoardSummary = Board & { owner: BoardOwner; item_count: number }
+export type BoardWithItems = Board & { owner: BoardOwner; items: BoardItem[] }
 
 export type ReportCategory = 'spam' | 'harassment' | 'nsfw' | 'misinformation' | 'other'
 
@@ -232,7 +268,7 @@ export type ReportStatus = 'pending' | 'reviewing' | 'resolved' | 'dismissed'
 export interface Report {
   id: string
   reporter_id: string
-  reported_type: 'message' | 'user'
+  reported_type: 'message' | 'user' | 'board'
   reported_id: string
   server_id: string | null
   category: ReportCategory

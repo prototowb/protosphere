@@ -19,7 +19,7 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 - **Live:** chat.protocode.xyz serves `dist-main` `546f5dc0`, built from `c17f2163` (release #58): PTSPH-218 and PTSPH-219 on top of PTSPH-206…217. staging-chat.protocode.xyz serves `dist-development` `25dbe4c2`, built from `5bfdd9f2`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
 - **Live check 2026-12-26** (bundle `index-DYZzI6Pg.js`, unchanged): the home, login and register pages render without errors; signed-out direct loads of protected pages go to `/login?redirect=` with the path kept.
-- Migrations 050–064 are applied to both Supabase projects (060–064: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
+- Migrations 050–065 are applied to both Supabase projects (060–065: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -55,15 +55,21 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-227 — Community settings, registrations and space ownership 🔄 in the databases since 2026-12-29, not merged yet
+### PTSPH-226 — Boards 🔄 in the databases since 2026-12-29
+
+Hand-picked collections of sources with a note on each, at `/boards`: list, board page, editor, publishing, copying, discussing in the forum, reporting, and hiding by moderators. The community owner chooses the home space in the community settings; new role permission **Publish Boards** (bit 36), in no preset. Migration **065**, see PROJECT_ARCHITECTURE.md § "Boards". Rolled-back suite: `supabase/tests/065_boards.sql` (131 checks). Applied to staging and production 2026-12-29.
+
+With it: web addresses in forum threads and comments are links, and the navigation offers community administration to the community owner only, as the database has it since 064.
+
+### PTSPH-227 — Community settings, registrations and space ownership 🔄 in the databases since 2026-12-29, merged into `development` (#62)
 
 Migration **064**: community settings and `account_status` belong to the community owner, and a space's `owner_id` to the owner of the space. Roles belong to one space and don't count for the community as a whole. The setup wizard is unchanged. Rolled-back suite: `supabase/tests/064_community_administration.sql` (16 checks). Applied to staging and production 2026-12-29. No app code changes.
 
-### PTSPH-225 — Reports and audit log entries without a space 🔄 in the databases since 2026-12-29, not merged yet
+### PTSPH-225 — Reports and audit log entries without a space 🔄 in the databases since 2026-12-29, merged into `development` (#62)
 
 Deleting a space keeps its reports and audit log entries and clears their `server_id`. Migration **063** gives these rows to the community owner. Rows of an existing space are unchanged. Rolled-back suite: `supabase/tests/063_moderation_rows_without_space.sql` (14 checks). Applied to staging and production 2026-12-29. No app code changes.
 
-### PTSPH-224 — Insert rule of space members 🔄 in the databases since 2026-12-29, not merged yet
+### PTSPH-224 — Insert rule of space members 🔄 in the databases since 2026-12-29, merged into `development` (#62)
 
 Migration **062** states who may add which membership row: the owner of a space as `owner` or `member`, everybody else as `member` of a public or restricted space they aren't banned from. Other roles are given afterwards by an admin of the space. Same calls as before, so no app code changes. Rolled-back suite: `supabase/tests/062_member_insert_rule.sql` (20 checks). Applied to staging and production 2026-12-29. Suite 058 now counts only the policies of the five helpers that 058 moved.
 
