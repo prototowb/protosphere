@@ -16,6 +16,10 @@ vi.mock('@/composables/useCommunity', () => ({
   }),
 }))
 
+vi.mock('@/composables/useServers', () => ({
+  useServers: () => ({ fetchServers: vi.fn().mockResolvedValue(undefined) }),
+}))
+
 vi.mock('@/stores/toast', () => ({
   useToastStore: () => ({ show: mockToastShow }),
 }))
@@ -26,6 +30,8 @@ vi.mock('vue-router', () => ({
 
 import CommunitySettingsPage from '@/pages/CommunitySettingsPage.vue'
 import { useCommunityStore } from '@/stores/community'
+import { useAuthStore } from '@/stores/auth'
+import { useServersStore } from '@/stores/servers'
 
 const fakeSettings = (overrides: Partial<CommunitySettings> = {}): CommunitySettings => ({
   id: 'cs-1',
@@ -37,6 +43,8 @@ const fakeSettings = (overrides: Partial<CommunitySettings> = {}): CommunitySett
   rules: 'Be nice',
   welcome_message: 'Welcome!',
   setup_complete: true,
+  owner_id: 'u1',
+  home_space_id: null,
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
   ...overrides,
@@ -49,9 +57,11 @@ describe('CommunitySettingsPage — Branding section', () => {
     mockUpdateCommunity.mockResolvedValue(undefined)
   })
 
-  function mountPage(settings?: CommunitySettings) {
+  function mountPage(settings?: CommunitySettings, userId = 'u1') {
     const pinia = createPinia()
     setActivePinia(pinia)
+    useAuthStore().user = { id: userId, email: 'a@b.com' } as never
+    useServersStore().servers = [{ id: 's1', name: 'Main' }] as never
     const wrapper = mount(CommunitySettingsPage, { global: { plugins: [pinia] } })
     if (settings) {
       const store = useCommunityStore()
@@ -59,6 +69,32 @@ describe('CommunitySettingsPage — Branding section', () => {
     }
     return wrapper
   }
+
+  it('the community owner chooses the home space', async () => {
+    const wrapper = mountPage(fakeSettings())
+    await flushPromises()
+    await wrapper.find('#home-space').setValue('s1')
+    await wrapper.findAll('button').find((b) => b.text() === 'Save Changes')!.trigger('click')
+    expect(mockUpdateCommunity).toHaveBeenCalledWith(expect.objectContaining({ home_space_id: 's1' }))
+  })
+
+  it('waits for the current settings before anything can be edited', async () => {
+    let finish!: () => void
+    mockFetchCommunity.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
+    const wrapper = mountPage(fakeSettings())
+    await flushPromises()
+    expect(wrapper.find('fieldset').attributes('disabled')).toBeDefined()
+    finish()
+    await flushPromises()
+    expect(wrapper.find('fieldset').attributes('disabled')).toBeUndefined()
+  })
+
+  it('nobody else can save', async () => {
+    const wrapper = mountPage(fakeSettings(), 'u2')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Only the community owner can change these settings.')
+    expect(wrapper.findAll('button').find((b) => b.text() === 'Save Changes')!.attributes('disabled')).toBeDefined()
+  })
 
   it('logo_url input appears in the Branding section', async () => {
     const wrapper = mountPage()

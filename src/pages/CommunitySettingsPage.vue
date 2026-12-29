@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCommunityStore } from '@/stores/community'
 import { useCommunity } from '@/composables/useCommunity'
 import { useToastStore } from '@/stores/toast'
+import { useAuthStore } from '@/stores/auth'
+import { useServersStore } from '@/stores/servers'
+import { useServers } from '@/composables/useServers'
 import type { RegistrationMode } from '@/lib/types'
 
 const router = useRouter()
@@ -11,7 +14,24 @@ const communityStore = useCommunityStore()
 const { fetchCommunity, updateCommunity } = useCommunity()
 const toastStore = useToastStore()
 
-onMounted(() => fetchCommunity())
+const authStore = useAuthStore()
+const serversStore = useServersStore()
+const { fetchServers } = useServers()
+
+// Editing starts once the current settings are there; they fill the fields.
+const loaded = ref(false)
+onMounted(() => {
+  fetchCommunity()
+    .then(() => { loaded.value = true })
+    .catch(() => toastStore.show('The settings could not be loaded', 'error'))
+  if (serversStore.servers.length === 0) fetchServers().catch(() => {})
+})
+
+/** The database accepts changes from the community owner only (migration 064). */
+const readOnly = computed(() => {
+  const s = communityStore.settings
+  return !!s?.setup_complete && s.owner_id !== authStore.user?.id
+})
 
 const saving = ref(false)
 const name = ref('')
@@ -21,6 +41,7 @@ const welcomeMessage = ref('')
 const registrationMode = ref<RegistrationMode>('open')
 const logoUrl = ref('')
 const bannerUrl = ref('')
+const homeSpaceId = ref('')
 
 watch(
   () => communityStore.settings,
@@ -33,6 +54,7 @@ watch(
       registrationMode.value = s.registration_mode
       logoUrl.value = s.logo_url ?? ''
       bannerUrl.value = s.banner_url ?? ''
+      homeSpaceId.value = s.home_space_id ?? ''
     }
   },
   { immediate: true },
@@ -49,6 +71,7 @@ async function handleSave() {
       registration_mode: registrationMode.value,
       logo_url: logoUrl.value.trim() || null,
       banner_url: bannerUrl.value.trim() || null,
+      home_space_id: homeSpaceId.value || null,
     })
     toastStore.show('Community settings saved', 'success')
   } catch (e: unknown) {
@@ -84,7 +107,10 @@ const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: stri
       </header>
 
       <div class="flex-1 overflow-y-auto p-6">
-        <div class="mx-auto max-w-2xl space-y-6">
+        <fieldset :disabled="!loaded || readOnly" class="mx-auto min-w-0 max-w-2xl space-y-6">
+          <p v-if="readOnly" class="rounded-lg bg-bg-secondary p-4 text-sm text-text-secondary">
+            Only the community owner can change these settings.
+          </p>
 
           <!-- Identity section -->
           <section>
@@ -176,6 +202,25 @@ const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: stri
             </div>
           </section>
 
+          <!-- Boards section -->
+          <section>
+            <h2 class="mb-4 text-xs font-semibold uppercase tracking-wide text-text-muted">Boards</h2>
+            <div class="rounded-lg bg-bg-secondary p-4">
+              <label for="home-space" class="mb-1 block text-sm font-medium text-text-secondary">Home Space</label>
+              <select
+                id="home-space"
+                v-model="homeSpaceId"
+                class="w-full rounded border border-bg-tertiary bg-bg-primary px-3 py-2 text-text-primary outline-none focus:border-accent"
+              >
+                <option value="">None: nobody can publish boards</option>
+                <option v-for="s in serversStore.servers" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </select>
+              <p class="mt-1 text-xs text-text-muted">
+                Only roles in this space decide who may publish boards. Give a role the "Publish Boards" permission in the space's settings.
+              </p>
+            </div>
+          </section>
+
           <!-- Rules section -->
           <section>
             <h2 class="mb-4 text-xs font-semibold uppercase tracking-wide text-text-muted">Community Rules</h2>
@@ -210,14 +255,14 @@ const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: stri
           <div class="flex justify-end">
             <button
               @click="handleSave"
-              :disabled="saving"
+              :disabled="saving || !loaded || readOnly"
               class="rounded bg-accent px-6 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
             >
               {{ saving ? 'Saving…' : 'Save Changes' }}
             </button>
           </div>
 
-        </div>
+        </fieldset>
       </div>
     </div>
   </div>

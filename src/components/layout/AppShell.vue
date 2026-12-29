@@ -14,10 +14,10 @@ import { useMentionsStore } from '@/stores/mentions'
 import { useDmUnread } from '@/composables/useDmUnread'
 import { useContextMenuStore } from '@/stores/contextMenu'
 import { useToastStore } from '@/stores/toast'
-import { useSessionSync } from '@/composables/useSessionSync'
 import { userBarContextItems } from '@/lib/contextMenuItems'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import CommunitySidebar from '@/components/layout/CommunitySidebar.vue'
+import SessionGuard from '@/components/layout/SessionGuard.vue'
 import SetupWizard from '@/components/community/SetupWizard.vue'
 import OnboardingTour from '@/components/onboarding/OnboardingTour.vue'
 import type { UserStatus } from '@/lib/types'
@@ -28,15 +28,9 @@ const authStore = useAuthStore()
 const serversStore = useServersStore()
 const communityStore = useCommunityStore()
 const { fetchCommunity } = useCommunity()
-const { sessionExpired, broadcastLogout, broadcastLogin, dismissExpired } = useSessionSync()
 const showSetupWizard = ref(false)
 const showOnboardingTour = ref(false)
 
-// Broadcast auth state changes to other tabs (PTSPH-160)
-watch(() => authStore.isAuthenticated, (val, prev) => {
-  if (prev && !val) broadcastLogout()
-  if (!prev && val) broadcastLogin()
-})
 const { profile, fetchProfile } = useProfile()
 const { fetchServers } = useServers()
 const { currentStatus, setManualStatus } = usePresence()
@@ -109,16 +103,7 @@ watch(profile, (p) => {
   <!-- Onboarding Tour (new users) -->
   <OnboardingTour v-if="showOnboardingTour" @done="showOnboardingTour = false" />
 
-  <!-- Session expired overlay (PTSPH-160) -->
-  <div v-if="sessionExpired" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-    <div class="rounded-lg bg-bg-secondary p-6 text-center max-w-sm w-full mx-4 shadow-xl">
-      <h2 class="text-lg font-bold mb-2">Session Expired</h2>
-      <p class="text-sm text-text-secondary mb-4">You were signed out in another tab.</p>
-      <button @click="dismissExpired" class="w-full rounded bg-accent py-2 text-sm font-medium text-white hover:bg-accent-hover">
-        Sign In Again
-      </button>
-    </div>
-  </div>
+  <SessionGuard />
 
   <div class="flex flex-col h-screen overflow-hidden">
     <!-- Community Top Bar -->

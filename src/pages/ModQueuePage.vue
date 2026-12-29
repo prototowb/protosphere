@@ -99,7 +99,9 @@ const CATEGORY_LABELS: Record<string, string> = {
             Reported by
             <span class="font-medium text-text-secondary">{{ report.reporter_profile.display_name }}</span>
             ·
-            Target: <code class="font-mono text-text-muted">{{ report.reported_id.slice(0, 8) }}…</code>
+            Target:
+            <router-link v-if="report.reported_type === 'board'" :to="`/boards/${report.reported_id}`" class="text-accent hover:underline">open board</router-link>
+            <code v-else class="font-mono text-text-muted">{{ report.reported_id.slice(0, 8) }}…</code>
           </div>
 
           <div v-if="filterStatus === 'pending' || filterStatus === 'reviewing'" class="flex gap-2">

@@ -46,6 +46,8 @@ const ACTION_LABELS: Record<string, string> = {
   'server.update': 'Updated space settings',
   'mute.add': 'Muted member',
   'mute.remove': 'Unmuted member',
+  'board.hide': 'Hid board',
+  'board.restore': 'Restored board',
 }
 
 const ACTION_COLORS: Record<string, string> = {

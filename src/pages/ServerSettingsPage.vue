@@ -105,6 +105,12 @@ const PERMISSION_GROUPS: { label: string; perms: { key: keyof typeof Permission;
     ],
   },
   {
+    label: 'Boards',
+    perms: [
+      { key: 'PUBLISH_BOARDS', label: 'Publish Boards (home space only)' },
+    ],
+  },
+  {
     label: 'Advanced',
     perms: [
       { key: 'ADMINISTRATOR', label: 'Administrator (bypasses all checks)' },

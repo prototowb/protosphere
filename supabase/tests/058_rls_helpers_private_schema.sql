@@ -68,6 +68,8 @@ SELECT NULL FROM set_config('t.c', (SELECT id::text FROM channels
   WHERE server_id = current_setting('t.s', true)::uuid ORDER BY position, created_at, id LIMIT 1), true);
 SELECT NULL FROM set_config('t.r', (SELECT id::text FROM roles
   WHERE server_id = current_setting('t.s', true)::uuid ORDER BY position, id LIMIT 1), true);
+-- Since 064 only the community owner handles registrations, so A is that too.
+UPDATE community_settings SET owner_id = current_setting('t.a', true)::uuid;
 SELECT NULL FROM set_config('t.b', (SELECT p.id::text FROM profiles p
   WHERE p.id <> current_setting('t.a', true)::uuid
     AND NOT EXISTS (SELECT 1 FROM members m WHERE m.server_id = current_setting('t.s', true)::uuid AND m.user_id = p.id)
@@ -228,23 +230,29 @@ CREATE VIEW pg_temp.actual_policies AS
   JOIN pg_class pc ON pc.oid = po.polrelid
   JOIN pg_namespace pn ON pn.oid = pc.relnamespace
   JOIN pg_proc f ON f.oid = d.refobjid
-  WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace;
-SELECT pg_temp.check('the 44 expected policies call private helpers, no more, no fewer', $q$
+  WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
+    AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')
+    AND pc.relname <> 'boards';  -- 065, newer than this suite
+SELECT pg_temp.check('the 44 expected policies call the five helpers, no more, no fewer', $q$
   NOT EXISTS (SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies EXCEPT SELECT tbl, pol FROM pg_temp.actual_policies)
   AND NOT EXISTS (SELECT tbl, pol FROM pg_temp.actual_policies EXCEPT SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies)
   AND (SELECT count(*) FROM pg_temp.actual_policies) = 44$q$);
 SELECT pg_temp.check('46 policy -> helper dependencies', $q$(SELECT count(*) FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
-  WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace) = 46$q$);
+  JOIN pg_policy po ON po.oid = d.objid AND po.polrelid IS DISTINCT FROM to_regclass('public.boards')
+  WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
+    AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')) = 46$q$);
 SELECT pg_temp.check('nothing but policies depends on the helpers', $q$NOT EXISTS (SELECT 1 FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
-  WHERE d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace AND d.classid <> 'pg_policy'::regclass)$q$);
+  WHERE d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace AND d.classid <> 'pg_policy'::regclass
+    AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator'))$q$);
 SELECT pg_temp.check('policies display the helpers as private.*', $q$NOT EXISTS (SELECT 1 FROM pg_policies
   WHERE coalesce(qual, '') || ' ' || coalesce(with_check, '')
         ~ '(^|[^.])\m(is_server_member|has_role_or_above|is_dm_member|user_has_permission|is_registration_moderator)\(')$q$);
-SELECT pg_temp.check('no function body outside private names a helper, except guard_profile_update', $q$NOT EXISTS (
+SELECT pg_temp.check('no function body outside private names a helper, except guard_profile_update and discuss_board (065)', $q$NOT EXISTS (
   SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'private')
     AND p.prosrc ~ '(is_server_member|has_role_or_above|is_dm_member|user_has_permission|is_registration_moderator)'
-    AND p.oid <> 'public.guard_profile_update()'::regprocedure)$q$);
+    AND p.oid <> 'public.guard_profile_update()'::regprocedure
+    AND p.oid IS DISTINCT FROM to_regprocedure('public.discuss_board(uuid,text)'))$q$);
 
 -- ── Catalog: guard_profile_update ───────────────────────────────────────────
 -- The md5 is that of 055's body (as deployed) with only the helper's schema

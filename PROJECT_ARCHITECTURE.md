@@ -135,6 +135,8 @@ The central communication hub for a single online community. Protosphere provide
 | `dm_notification_preferences` | DM mute settings per user | dm_group_id, user_id, mute_level |
 | `notification_preferences` | Per-channel notification level | channel_id, user_id, level |
 
+**Message retention:** `messages.expires_at` defaults to 3 days and `direct_messages.expires_at` to 6 months; `NULL` means the row never expires (messages turned into forum posts). The channel, DM, pin and search queries filter expired rows. The `pg_cron` job `cleanup-expired-messages` (migration 060) deletes them nightly at 02:00 UTC, pinned messages included. It keeps every message that a forum post refers to, because the post displays it. Check its runs with `SELECT start_time, status, return_message FROM cron.job_run_details ORDER BY start_time DESC LIMIT 7;`.
+
 ### Auth & Identity (M17–M19 + post-M25)
 
 | Table | Purpose | Key Fields |
@@ -276,6 +278,30 @@ RLS policies use the `private.user_has_permission(server_id, user_id, permission
 - EXECUTE stays granted to the roles whose policies call them: Postgres checks it as the querying role when it evaluates a policy.
 - `authenticated` and `service_role` have USAGE on `private`, because the `profiles` guard trigger (`guard_profile_update`) resolves `private.is_registration_moderator` by name at run time. `anon` has none.
 - Never add `private` to the API's exposed schemas (`[api] schemas` in `supabase/config.toml`, and the dashboard's API settings on hosted projects).
+
+### Function grants (migration 061)
+
+A new function is closed until its migration opens it. In `public` only `service_role` may execute it; in `private` no API role may.
+
+- **RPCs:** grant the roles that call them, e.g. `GRANT EXECUTE ON FUNCTION public.my_rpc(UUID) TO authenticated;`.
+- **Helpers used by policies, CHECK constraints or column defaults** (also in `private`): grant the roles that run the query. Without it the query fails with 42501.
+- **Trigger functions:** no grant needed.
+- **`CREATE OR REPLACE`** keeps a function's grants. After `DROP` + `CREATE`, grant them again.
+- **SQL suites:** `pg_temp` helper functions called after `SET ROLE` need a grant too.
+- **Schema `extensions`** keeps the Postgres default (everyone).
+
+### Boards (migration 065)
+
+A board is a hand-picked collection of sources with a note on each. `boards.status` is `private`, `published` (readable signed out) or `hidden` (by a moderator).
+
+- **Home space:** `community_settings.home_space_id` names the space whose roles decide who may publish. Only the community owner changes it; while it is empty, nobody can publish.
+- **Writing:** the API writes a board's `title` and `intro` and the items. `status`, `slug`, `owner_id` and the origin change only through `publish_board`, `unpublish_board`, `hide_board`, `restore_board`, `copy_board` and `discuss_board`.
+- **A published board** has an introduction and at least three items, each with a note. A constraint trigger checks this at the end of every transaction, so replace items in one request, or add before you delete.
+- **`slug`** is given at the first publication and then kept. `new` is reserved for the page `/boards/new`.
+- **Sections** are a text on each item; they appear in the order of their first item.
+- Titles, introductions and notes are plain text: never render them as HTML. Links are `https` only.
+- **Discussion:** `discuss_board` returns the board's forum thread in its space and starts it if there is none. Members of the space only.
+- **App:** rules and texts in `src/lib/boards.ts`, permissions in `useBoardAccess`, pages `BoardsPage`, `BoardPage` and `BoardEditorPage` in `PageShell` (top navigation and one column; `AppShell` stays for conversations). New boards are created in the home space, so that they can be published later.
 
 ---
 

@@ -1,4 +1,5 @@
-import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement } from '@/lib/types'
+import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardSummary, BoardWithItems } from '@/lib/types'
+import { isUuid } from '@/lib/boards'
 import type { Backend } from './types'
 import { supabase } from '@/lib/supabase'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -67,6 +68,13 @@ function storedSessionSignedOut(client: SupabaseClient): boolean {
   } catch {
     return false
   }
+}
+
+const BOARD_OWNER = 'owner:profiles!owner_id(id, username, display_name, avatar_url)'
+const BOARD_SUMMARY = `*, ${BOARD_OWNER}, items:board_items(count)`
+type RawBoardSummary = Omit<BoardSummary, 'item_count'> & { items: { count: number }[] }
+function toBoardSummary({ items, ...board }: RawBoardSummary): BoardSummary {
+  return { ...board, item_count: items[0]?.count ?? 0 }
 }
 
 export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend {
@@ -1331,6 +1339,101 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         const { data, error } = await client.from('event_rsvps').select('*').eq('event_id', eventId)
         if (error) throw error
         return data as EventRsvp[]
+      },
+    },
+
+    boards: {
+      async listPublished() {
+        const { data, error } = await client.from('boards').select(BOARD_SUMMARY).eq('status', 'published').order('published_at', { ascending: false })
+        if (error) throw error
+        return (data as unknown as RawBoardSummary[]).map(toBoardSummary)
+      },
+
+      async listOwn(userId) {
+        const { data, error } = await client.from('boards').select(BOARD_SUMMARY).eq('owner_id', userId).order('updated_at', { ascending: false })
+        if (error) throw error
+        return (data as unknown as RawBoardSummary[]).map(toBoardSummary)
+      },
+
+      async listHidden() {
+        const { data, error } = await client.from('boards').select(BOARD_SUMMARY).eq('status', 'hidden').order('updated_at', { ascending: false })
+        if (error) throw error
+        return (data as unknown as RawBoardSummary[]).map(toBoardSummary)
+      },
+
+      async get(idOrSlug) {
+        const { data, error } = await client
+          .from('boards')
+          .select(`*, ${BOARD_OWNER}, items:board_items(*)`)
+          .eq(isUuid(idOrSlug) ? 'id' : 'slug', idOrSlug)
+          .maybeSingle()
+        if (error) throw error
+        const board = data as unknown as BoardWithItems | null
+        board?.items.sort((a, b) => a.position - b.position)
+        return board
+      },
+
+      async create(input) {
+        const { data, error } = await client.from('boards').insert(input).select().single()
+        if (error) throw error
+        return data as Board
+      },
+
+      async update(id, updates) {
+        const { data, error } = await client.from('boards').update(updates).eq('id', id).select().single()
+        if (error) throw error
+        return data as Board
+      },
+
+      // Two requests, each its own transaction. Adding first keeps a published
+      // board complete in between, which the database checks after each.
+      async saveItems(id, items) {
+        if (items.length > 0) {
+          const { error } = await client.from('board_items').upsert(items.map((item) => ({ ...item, board_id: id })))
+          if (error) throw error
+        }
+        let removal = client.from('board_items').delete().eq('board_id', id)
+        if (items.length > 0) removal = removal.not('id', 'in', `(${items.map((item) => item.id).join(',')})`)
+        const { error } = await removal
+        if (error) throw error
+      },
+
+      async delete(id) {
+        const { error } = await client.from('boards').delete().eq('id', id).select('id').single()
+        if (error) throw error
+      },
+
+      async publish(id, slug) {
+        const { data, error } = await client.rpc('publish_board', { p_board_id: id, ...(slug ? { p_slug: slug } : {}) })
+        if (error) throw error
+        return data as string
+      },
+
+      async unpublish(id) {
+        const { error } = await client.rpc('unpublish_board', { p_board_id: id })
+        if (error) throw error
+      },
+
+      async hide(id) {
+        const { error } = await client.rpc('hide_board', { p_board_id: id })
+        if (error) throw error
+      },
+
+      async restore(id) {
+        const { error } = await client.rpc('restore_board', { p_board_id: id })
+        if (error) throw error
+      },
+
+      async copy(id) {
+        const { data, error } = await client.rpc('copy_board', { p_board_id: id })
+        if (error) throw error
+        return data as string
+      },
+
+      async discuss(id, body) {
+        const { data, error } = await client.rpc('discuss_board', { p_board_id: id, p_body: body })
+        if (error) throw error
+        return data as string
       },
     },
 

@@ -122,6 +122,27 @@ const router = createRouter({
       component: () => import('@/pages/MemberDirectoryPage.vue'),
     },
     {
+      path: '/boards',
+      name: 'boards',
+      component: () => import('@/pages/BoardsPage.vue'),
+    },
+    {
+      path: '/boards/new',
+      name: 'board-new',
+      component: () => import('@/pages/BoardEditorPage.vue'),
+    },
+    {
+      // :board is the address (slug) of a published board, or any board's id
+      path: '/boards/:board',
+      name: 'board',
+      component: () => import('@/pages/BoardPage.vue'),
+    },
+    {
+      path: '/boards/:board/edit',
+      name: 'board-edit',
+      component: () => import('@/pages/BoardEditorPage.vue'),
+    },
+    {
       path: '/u/:username',
       name: 'user-profile',
       component: () => import('@/pages/UserProfilePage.vue'),
