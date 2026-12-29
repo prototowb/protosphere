@@ -90,11 +90,11 @@ describe('items', () => {
 
 describe('publishRequirements', () => {
   const met = (intro: string, notes: string[]) => publishRequirements(intro, notes.map((note) => ({ note }))).map((r) => r.met)
-  it('needs an introduction, three sources and a note on each', () => {
+  it('needs an introduction, two sources and a note on each', () => {
     expect(met('', [])).toEqual([false, false, false])
-    expect(met('x', ['a', 'b'])).toEqual([true, false, true])
-    expect(met(' ', ['a', 'b', ' '])).toEqual([false, true, false])
-    expect(met('x', ['a', 'b', 'c'])).toEqual([true, true, true])
+    expect(met('x', ['a'])).toEqual([true, false, true])
+    expect(met(' ', ['a', ' '])).toEqual([false, true, false])
+    expect(met('x', ['a', 'b'])).toEqual([true, true, true])
   })
 })
 
@@ -113,7 +113,7 @@ describe('small helpers', () => {
   })
   it('explains refusals', () => {
     expect(boardErrorMessage({ code: '23505' }, 'x')).toContain('taken')
-    expect(boardErrorMessage({ code: '23514', message: 'a published board needs at least three sources' }, 'x')).toContain('three sources')
+    expect(boardErrorMessage({ code: '23514', message: 'a published board needs at least two sources' }, 'x')).toContain('two sources')
     expect(boardErrorMessage({ code: 'P0002' }, 'x')).toContain('not available')
     expect(boardErrorMessage(new TypeError('Failed to fetch'), 'fallback')).toBe('fallback')
     expect(boardErrorMessage(null, 'fallback')).toBe('fallback')

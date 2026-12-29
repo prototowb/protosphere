@@ -525,8 +525,10 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
 
       it('keeps a published board complete', async () => {
         const id = await published()
-        await expect(b.boards.saveItems(id, [row(0), row(1)])).rejects.toMatchObject({ code: '23514' })
-        await expect(b.boards.saveItems(id, [row(0), row(1), row(2, ' ')])).rejects.toMatchObject({ code: '23514' })
+        await expect(b.boards.saveItems(id, [row(0)])).rejects.toMatchObject({ code: '23514' })
+        await expect(b.boards.saveItems(id, [row(0), row(1, ' ')])).rejects.toMatchObject({ code: '23514' })
+        await b.boards.saveItems(id, [row(0), row(1)])
+        expect((await b.boards.get(id))!.items).toHaveLength(2)
         await expect(b.boards.update(id, { intro: ' ' })).rejects.toMatchObject({ code: '23514' })
       })
 

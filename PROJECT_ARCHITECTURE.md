@@ -290,13 +290,22 @@ A new function is closed until its migration opens it. In `public` only `service
 - **SQL suites:** `pg_temp` helper functions called after `SET ROLE` need a grant too.
 - **Schema `extensions`** keeps the Postgres default (everyone).
 
-### Boards (migration 065)
+### Forum write rules (migration 066)
+
+Writing in the forum needs membership in the post's space: posts, comments, votes and reactions, also after an update. Users write only these columns; author, place and score stay as they are:
+
+- `forum_posts`: `title`, `body`, `content`, `updated_by`, `is_deleted` (on insert also `space_id`, `type`, `created_by`, `source_message_id`)
+- `forum_comments`: `content`, `edited_at`, `is_deleted` (on insert `post_id`, `parent_comment_id`, `author_id`, `content`)
+
+**A new column that the app writes needs its own `GRANT`** in the migration that adds it.
+
+### Boards (migrations 065 and 067)
 
 A board is a hand-picked collection of sources with a note on each. `boards.status` is `private`, `published` (readable signed out) or `hidden` (by a moderator).
 
 - **Home space:** `community_settings.home_space_id` names the space whose roles decide who may publish. Only the community owner changes it; while it is empty, nobody can publish.
 - **Writing:** the API writes a board's `title` and `intro` and the items. `status`, `slug`, `owner_id` and the origin change only through `publish_board`, `unpublish_board`, `hide_board`, `restore_board`, `copy_board` and `discuss_board`.
-- **A published board** has an introduction and at least three items, each with a note. A constraint trigger checks this at the end of every transaction, so replace items in one request, or add before you delete.
+- **A published board** has an introduction and at least two items, each with a note. A constraint trigger checks this at the end of every transaction, so replace items in one request, or add before you delete.
 - **`slug`** is given at the first publication and then kept. `new` is reserved for the page `/boards/new`.
 - **Sections** are a text on each item; they appear in the order of their first item.
 - Titles, introductions and notes are plain text: never render them as HTML. Links are `https` only.
