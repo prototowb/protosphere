@@ -166,8 +166,25 @@ const router = createRouter({
   ],
 })
 
+/**
+ * The way back from a sign-in or an email link carries the new session in the
+ * part of the address after `#`. auth-js has read it by the time the auth state
+ * is known; after that it must not stay in the address bar, the tab's history
+ * or a `?redirect=`.
+ */
+const SESSION_IN_HASH = /(?:^#|&)(?:access_token|refresh_token|provider_token|provider_refresh_token)=/
+/** Pages behind an email link: they open with the session the link has set up. */
+const emailLinkRoutes = ['reset-password', 'confirm-email']
+
 export async function authGuard(to: RouteLocationNormalized): Promise<boolean | RouteLocationRaw> {
   const authStore = useAuthStore()
+  if (SESSION_IN_HASH.test(to.hash)) {
+    await authStore.whenLoaded()
+    const type = new URLSearchParams(to.hash.slice(1)).get('type')
+    const query = type && emailLinkRoutes.includes(to.name as string) ? { ...to.query, type } : to.query
+    return { path: to.path, query, hash: '', replace: true }
+  }
+
   const isPublic = publicRoutes.includes(to.name as string)
 
   // On a direct load or reload the session is still being restored.
@@ -189,6 +206,7 @@ export async function authGuard(to: RouteLocationNormalized): Promise<boolean | 
   // Redirect authenticated users away from public pages. On /login, honour
   // `?redirect=` (lib/loginRedirect.ts), which may point at a sibling app.
   if (authStore.isAuthenticated && isPublic) {
+    if (emailLinkRoutes.includes(to.name as string) && to.query.type) return true
     if (to.name !== 'login') return { name: 'dms' }
     const target = resolveLoginRedirect(to.query.redirect)
     if (target.external) {

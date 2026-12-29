@@ -74,7 +74,7 @@ const { fetchCategories, createCategory, updateCategory, deleteCategory } = useC
 const categoriesStore = useCategoriesStore()
 const { members, fetchMembers, updateRole } = useMembers()
 const { fetchServerRoles, fetchUserRoles } = useRoles()
-const { leaveServer, deleteServer, kickMember, banMember, regenerateInviteCode } = useServers()
+const { leaveServer, deleteServer, kickMember, banMember, getInviteCode, regenerateInviteCode } = useServers()
 const { fetchMessages, fetchOlderMessages, loadingOlder, sendMessage, editMessage, deleteMessage, pinMessage, unpinMessage, fetchPinnedMessages } = useMessages()
 const { fetchReactionsForChannel, toggleReaction } = useReactions()
 const reactionsStore = useReactionsStore()
@@ -387,9 +387,6 @@ watch(
   [() => serversStore.servers, () => serverId.value],
   () => {
     currentServer.value = serversStore.servers.find((s) => s.id === serverId.value)
-    if (currentServer.value) {
-      inviteCode.value = currentServer.value.invite_code ?? ''
-    }
   },
   { immediate: true },
 )
@@ -840,6 +837,16 @@ function handleDeleteServer() {
     },
   }
 }
+
+watch(showInvite, async (open) => {
+  if (!open) return
+  inviteCode.value = ''
+  try {
+    inviteCode.value = await getInviteCode(serverId.value)
+  } catch {
+    toastStore.show('The invite code could not be loaded', 'error')
+  }
+})
 
 async function handleRegenerateInvite() {
   inviteCode.value = await regenerateInviteCode(serverId.value)

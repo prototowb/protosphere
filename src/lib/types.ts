@@ -43,7 +43,6 @@ export interface Server {
   description: string
   icon_url: string | null
   owner_id: string
-  invite_code: string | null
   is_public: boolean
   member_count: number
   visibility: SpaceVisibility
@@ -51,6 +50,9 @@ export interface Server {
   sort_order: number
   created_at: string
 }
+
+/** What an invitation shows before joining. */
+export type SpaceInvitation = Pick<Server, 'id' | 'name' | 'description' | 'icon_url' | 'member_count'>
 
 export interface CommunitySettings {
   id: string

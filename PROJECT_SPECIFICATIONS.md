@@ -95,7 +95,6 @@ name            TEXT NOT NULL               -- 1-100 chars
 description     TEXT DEFAULT ''             -- max 1000 chars
 icon_url        TEXT                        -- server icon
 owner_id        UUID REFERENCES profiles(id) NOT NULL
-invite_code     TEXT UNIQUE                 -- shareable join code
 is_public       BOOLEAN DEFAULT false       -- discoverable in server browser
 member_count    INT DEFAULT 0               -- denormalized counter
 created_at      TIMESTAMPTZ DEFAULT now()

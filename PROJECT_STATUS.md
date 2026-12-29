@@ -16,9 +16,9 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 ```
 
 **Latest deploy state (2026-12-29)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `2dca37de`, built from `161ec3d3` (release #64): boards (PTSPH-226) and the database changes of PTSPH-221, 223, 224, 225 and 227. staging-chat.protocode.xyz serves `dist-development` `cd4188c7`, built from `45055521`, the same code.
+- **Live:** chat.protocode.xyz serves `dist-main` `1780ed03`, built from `d45d03a7` (release #66): forum write rules (PTSPH-228) and two sources per board (PTSPH-229). staging-chat.protocode.xyz serves `dist-development` `bcb30bf0`, built from `f315c3b2`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
-- **Live check 2026-12-29** (bundles `index-DFuz6Z-7.js`, `index-L2Bnry44.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, a board, the editor and the community settings go to `/login?redirect=` with the path kept. The signed-in boards flow was checked on staging.
+- **Live check 2026-12-29** (bundle `index-nyKTMboZ.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, a board, the editor and the community settings go to `/login?redirect=` with the path kept. Signed in, boards and forum comments were checked on staging.
 - Migrations 050–067 are applied to both Supabase projects (060–067: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
@@ -55,11 +55,19 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-228 — Write rules of the forum (applied to staging and production 2026-12-29)
+### PTSPH-230, 231, 232 — Membership rules, public profile fields, clean address after signing in (built, not deployed)
+
+- **PTSPH-230**, migration **068**: roles count for members only, invite codes are checked by the database, creating a private space works, and the owner of a community that is set up doesn't change by itself.
+- **PTSPH-231**, migration **069**: signed out, a profile shows username, display name and picture.
+- **PTSPH-232**: after a sign-in or an email link the session no longer stays in the address.
+
+068 drops `servers.invite_code`, which the older app reads: deploy the app right after it. Suite: `supabase/tests/068_space_membership_rules.sql` (64 checks, covers 069). The suites 058, 062, 063 and 065 follow the new rules and need 068.
+
+### PTSPH-228 — Write rules of the forum ✅ deployed 2026-12-29 (#65, #66)
 
 Migration **066**: writing in the forum needs membership in the post's space, as reading does, and users write only the columns the app uses. No app code changes. See PROJECT_ARCHITECTURE.md § "Forum write rules". Rolled-back suite: `supabase/tests/066_forum_write_rules.sql` (49 checks).
 
-### PTSPH-229 — Boards need two sources (applied to staging and production 2026-12-29)
+### PTSPH-229 — Boards need two sources ✅ deployed 2026-12-29 (#65, #66)
 
 A published board needs an introduction, at least **two** sources (before: three) and a note on each. Migration **067** and the matching hints in the app. Checked by `supabase/tests/065_boards.sql` (134 checks), which now covers 065 and 067.
 

@@ -1,4 +1,4 @@
-import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, SpaceVisibility, SpaceType, AuditLog, AuditLogAction, Report, ReportCategory, ReportStatus, Mute, AutomodRule, Poll, PollOption, PollVote, PollWithResults, AppEvent, EventRsvp, RsvpStatus, CommunityInvite, CommunityInviteUsage, NotificationPreference, NotificationLevel, DmNotificationPreference, ForumPost, ForumPostType, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, FieldVisibility, SpaceIntegrationRequirement, AuthBridgeResult, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
+import type { Profile, Server, SpaceInvitation, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, SpaceVisibility, SpaceType, AuditLog, AuditLogAction, Report, ReportCategory, ReportStatus, Mute, AutomodRule, Poll, PollOption, PollVote, PollWithResults, AppEvent, EventRsvp, RsvpStatus, CommunityInvite, CommunityInviteUsage, NotificationPreference, NotificationLevel, DmNotificationPreference, ForumPost, ForumPostType, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, FieldVisibility, SpaceIntegrationRequirement, AuthBridgeResult, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 
 export interface AuthUser {
   id: string
@@ -50,7 +50,12 @@ export interface Backend {
     create(data: { name: string; description?: string; icon_url?: string | null; visibility?: SpaceVisibility; space_type?: SpaceType; sort_order?: number }, ownerId: string): Promise<Server>
     update(id: string, updates: Partial<Pick<Server, 'name' | 'description' | 'icon_url' | 'is_public'>>): Promise<Server>
     delete(id: string): Promise<void>
-    getByInviteCode(code: string): Promise<Server>
+    /** The space a code belongs to; rejects if the code is unknown. */
+    getByInviteCode(code: string): Promise<SpaceInvitation>
+    /** For members of the space. */
+    getInviteCode(id: string): Promise<string>
+    /** Joins the space of the code as the signed-in user. Returns its id. */
+    joinWithCode(code: string): Promise<string>
     regenerateInviteCode(id: string): Promise<string>
   }
   channels: {
