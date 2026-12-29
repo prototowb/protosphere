@@ -9,7 +9,8 @@
 
 ## Start here
 
-0. **PTSPH-228 and PTSPH-229 (2026-12-29):** migrations 066 and 067 are on staging and prod; `PROJECT_STATUS.md` has the state of the app release. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
+0. **Built, not deployed: PTSPH-230, 231 and 232** (migrations 068 and 069 plus app changes), see PROJECT_STATUS.md. The database comes first, the app right after it. The local stack is at 069.
+0. **Live since 2026-12-29: PTSPH-228 and PTSPH-229** (#65, release #66), migrations 066 and 067. On production 067 is recorded before 066; they don't depend on each other. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
 0. **Live since 2026-12-29: boards (PTSPH-226)** at `/boards`, migration 065. 065 is on staging and prod since 2026-12-29. **On any other database, apply it before deploying the app**: the community settings page writes `home_space_id`. Nobody can publish until the community owner has chosen the home space (set by the migration if there is exactly one space). See PROJECT_ARCHITECTURE.md § "Boards".
 0. **Live since 2026-12-29:** migrations 060 (PTSPH-223), 061 (PTSPH-221), 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227). No app code changes, except that the workflow `cleanup.yml` is gone.
    - **Who may do what now:** people join a space as `member`; `owner` only in a space that belongs to them. Community settings and `account_status` belong to the community owner; only a space's owner hands it over. Reports and audit log entries without a space belong to the community owner.
@@ -72,7 +73,7 @@ Since PTSPH-211, both apps also share the sign-out marker `protocode-signout` (s
 
 ## Local tooling
 
-- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **067** (054–056 applied 2026-12-04 with `supabase migration up --local`; 057–067 with psql plus a `schema_migrations` row, because Supabase CLI 3.x rejects this `config.toml`) and runs the OAuth server. `supabase/tests/055_access_control_hardening.sql` expects a DB at 053 (drop its `\i` lines on a newer DB); `supabase/tests/056_oauth_integration_trust.sql` runs on 055 or later and rolls back; `057_function_grants.sql` is historical from 058 on (see its header). `058_…sql` and `059_…sql` apply their migration twice and roll back; drop their `\i` lines on a DB that already has it.
+- A local Supabase stack (`supabase_db_protocode-chat`, port 54322) is at migration **069** (054–056 applied 2026-12-04 with `supabase migration up --local`; 057–069 with psql plus a `schema_migrations` row, because Supabase CLI 3.x rejects this `config.toml`) and runs the OAuth server. `supabase/tests/055_access_control_hardening.sql` expects a DB at 053 (drop its `\i` lines on a newer DB); `supabase/tests/056_oauth_integration_trust.sql` runs on 055 or later and rolls back; `057_function_grants.sql` is historical from 058 on (see its header). `058_…sql` and `059_…sql` apply their migration twice and roll back; drop their `\i` lines on a DB that already has it.
 - In Git Bash, prefix `docker exec … -f /tmp/x.sql` with `MSYS_NO_PATHCONV=1`.
 - Sanitiser tests run under jsdom (`// @vitest-environment jsdom`): happy-dom mis-iterates after node removal and leaves elements DOMPurify removed in real browsers.
 - `.mcp.json` MCP servers need `SUPABASE_CHAT_TOKEN`.

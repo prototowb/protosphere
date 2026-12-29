@@ -74,7 +74,8 @@ The central communication hub for a single online community. Protosphere provide
 | Table | Purpose | Key Fields |
 |-------|---------|------------|
 | `profiles` | User profiles (extends `auth.users`) | username, display_name, avatar_url, status, bio |
-| `servers` | Spaces (sub-communities) | name, owner_id, invite_code, visibility, space_type |
+| `servers` | Spaces (sub-communities) | name, owner_id, visibility, space_type |
+| `space_invite_codes` | The invite code of each space, readable by its members | server_id, code |
 | `channels` | Text channels within spaces | server_id, name, type, position, is_default, slowmode_seconds, category_id |
 | `channel_categories` | Channel grouping | server_id, name, position |
 | `messages` | Channel messages | channel_id, author_id, content (markdown), reply_to_id, attachments (JSONB) |
@@ -257,9 +258,9 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 
 | Table | SELECT | INSERT | UPDATE | DELETE |
 |-------|--------|--------|--------|--------|
-| `profiles` | Anyone | Via auth trigger | Own profile only | — |
+| `profiles` | Accounts; signed out only id, username, display name and picture | Via auth trigger | Own profile only | — |
 | `messages` | Space members | Non-banned members (own author_id) | Own messages | Own or mod+ |
-| `members` | Space members | Via invite flow | Role changes (admin+) | Leave or admin+ |
+| `members` | Space members | Public spaces directly, others through `join_space(code)` | Role changes (admin+) | Leave or admin+ |
 | `servers` | Public or members | Authenticated | Owner only | Owner only |
 | `channels` | Space members | Admin+ | Admin+ | Admin+ |
 | `reactions` | Space members | Members (own) | — | Own only |
@@ -289,6 +290,20 @@ A new function is closed until its migration opens it. In `public` only `service
 - **`CREATE OR REPLACE`** keeps a function's grants. After `DROP` + `CREATE`, grant them again.
 - **SQL suites:** `pg_temp` helper functions called after `SET ROLE` need a grant too.
 - **Schema `extensions`** keeps the Postgres default (everyone).
+
+### Spaces, roles and invite codes (migration 068)
+
+- **Roles count for members only** and end with the membership: a trigger on `members` removes them. Somebody who comes back starts without roles.
+- **Invite codes** are created by the database (`space_invite_codes`) and readable by the members of the space. `get_space_by_invite(code)` shows the space before joining, `join_space(code)` adds the signed-in user, `regenerate_space_invite(space)` needs ownership or Manage Space. Without a code, people join public spaces only.
+- **The community's owner:** the first account becomes owner while `setup_complete` is false. After that a missing owner is set by hand as `postgres`: `UPDATE community_settings SET owner_id = '<id>';`.
+
+### Profiles without an account (migration 069)
+
+`anon` reads `id`, `username`, `display_name` and `avatar_url`; `select('*')` on `profiles` fails signed out. A new column stays closed to `anon` unless its migration grants it. The public site needs `username` and `display_name`.
+
+### Sign-in and email links
+
+The session arrives in the part of the address after `#`. The route guard waits until auth-js has read it and then drops it. `/reset-password` and `/confirm-email` get the kind of the link as `?type=`.
 
 ### Forum write rules (migration 066)
 

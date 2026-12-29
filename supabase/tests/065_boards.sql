@@ -241,6 +241,8 @@ SELECT pg_temp.step('changes its items', 'p', $q$UPDATE board_items SET title = 
 SELECT pg_temp.step('takes it back to private', 'p', $q$SELECT unpublish_board({b})$q$, '1');
 SELECT pg_temp.step('publishes it again', 'p', $q$SELECT publish_board({b})$q$, '42501');
 INSERT INTO members (server_id, user_id, role) VALUES (current_setting('t.h')::uuid, current_setting('t.p')::uuid, 'member');
+-- Since 068 the role ends with the membership; give it again.
+INSERT INTO user_roles (user_id, role_id) VALUES (current_setting('t.p')::uuid, '00000000-0000-0000-0000-00000226b001') ON CONFLICT DO NOTHING;
 SELECT pg_temp.step('publishes it under another address', 'p', $q$SELECT publish_board({b}, 'other-065')$q$, '22023');
 SELECT pg_temp.step('publishes it again as a member, at the old address', 'p', $q$SELECT publish_board({b})$q$, '1');
 SELECT pg_temp.holds('address kept', $q$(SELECT slug = 'board-065' FROM boards WHERE id = {b})$q$);

@@ -252,7 +252,7 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
       it('create returns a server with a name and invite code', async () => {
         const server = await b.servers.create({ name: 'Test Space' }, ownerId)
         expect(server.name).toBe('Test Space')
-        expect(server.invite_code).toBeTruthy()
+        expect(await b.servers.getInviteCode(server.id)).toBeTruthy()
         expect(server.owner_id).toBe(ownerId)
       })
 
@@ -297,15 +297,27 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
 
       it('getByInviteCode returns the server', async () => {
         const server = await b.servers.create({ name: 'Invite Test' }, ownerId)
-        const found = await b.servers.getByInviteCode(server.invite_code)
-        expect(found.id).toBe(server.id)
+        const found = await b.servers.getByInviteCode(await b.servers.getInviteCode(server.id))
+        expect(found).toEqual({ id: server.id, name: 'Invite Test', description: '', icon_url: null, member_count: 1 })
+        await expect(b.servers.getByInviteCode('unknown')).rejects.toThrow()
+      })
+
+      it('joinWithCode adds the signed-in user', async () => {
+        const server = await b.servers.create({ name: 'Join Test', visibility: 'private' }, ownerId)
+        const code = await b.servers.getInviteCode(server.id)
+        await b.auth.register('guest@b.com', 'pass', 'guest')
+        expect(await b.servers.joinWithCode(code)).toBe(server.id)
+        expect((await b.members.list(server.id)).map((m) => m.profile.username).sort()).toEqual(['guest', 'owner'])
+        await expect(b.servers.joinWithCode('unknown')).rejects.toThrow()
       })
 
       it('regenerateInviteCode returns a new code', async () => {
         const server = await b.servers.create({ name: 'Regen' }, ownerId)
-        const oldCode = server.invite_code
+        const oldCode = await b.servers.getInviteCode(server.id)
         const newCode = await b.servers.regenerateInviteCode(server.id)
         expect(newCode).not.toBe(oldCode)
+        expect(await b.servers.getInviteCode(server.id)).toBe(newCode)
+        await expect(b.servers.getByInviteCode(oldCode)).rejects.toThrow()
       })
     })
 

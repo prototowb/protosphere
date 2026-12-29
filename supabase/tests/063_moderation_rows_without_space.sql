@@ -44,6 +44,8 @@ INSERT INTO servers (id, name, owner_id) VALUES
   ('00000000-0000-0000-0000-00000225a002', 'fixture-063', current_setting('t.r')::uuid);
 INSERT INTO roles (id, server_id, name, permissions) VALUES
   ('00000000-0000-0000-0000-00000225b001', '00000000-0000-0000-0000-00000225a001', 'Mod', 1048576 | 8);
+-- Since 068 a role counts for members only.
+INSERT INTO members (server_id, user_id, role) VALUES ('00000000-0000-0000-0000-00000225a001', current_setting('t.m')::uuid, 'member');
 INSERT INTO user_roles (user_id, role_id) VALUES (current_setting('t.m')::uuid, '00000000-0000-0000-0000-00000225b001');
 INSERT INTO reports (id, reporter_id, reported_type, reported_id, server_id, category)
 SELECT ('00000000-0000-0000-0000-00000225c00' || n)::uuid, current_setting('t.r')::uuid, 'user', 'x',

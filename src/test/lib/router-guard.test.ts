@@ -4,8 +4,8 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { authGuard } from '@/router'
 import { AUTH_LOADING_TIMEOUT_MS, useAuthStore } from '@/stores/auth'
 
-function route(name: string, query: Record<string, string> = {}, fullPath = '/'): RouteLocationNormalized {
-  return { name, query, fullPath } as unknown as RouteLocationNormalized
+function route(name: string, query: Record<string, string> = {}, fullPath = '/', hash = ''): RouteLocationNormalized {
+  return { name, query, path: fullPath, fullPath: fullPath + hash, hash } as unknown as RouteLocationNormalized
 }
 
 function signIn() {
@@ -47,6 +47,40 @@ describe('router auth guard', () => {
 
   it('sends a signed-out visitor to /login with the page as redirect', async () => {
     expect(await authGuard(route('settings', {}, '/settings'))).toEqual({ name: 'login', query: { redirect: '/settings' } })
+  })
+
+  describe('a session in the address', () => {
+    const hash = '#access_token=a.b.c&expires_in=3600&refresh_token=r&token_type=bearer'
+
+    it('is removed once the auth state is known', async () => {
+      setActivePinia(createPinia())
+      const result = authGuard(route('dms', { a: '1' }, '/channels/@me', hash))
+      const settled = track(result)
+      await flushMicrotasks()
+      expect(settled()).toBe(false)
+      signIn()
+      useAuthStore().loading = false
+      expect(await result).toEqual({ path: '/channels/@me', query: { a: '1' }, hash: '', replace: true })
+    })
+
+    it('never ends up in the redirect of the login page', async () => {
+      const to = await authGuard(route('dms', {}, '/channels/@me', `#provider_token=x${hash.replace('#', '&')}`))
+      expect(JSON.stringify(to)).not.toContain('token')
+    })
+
+    it('keeps the kind of an email link, and opens that page signed in', async () => {
+      signIn()
+      const query = { type: 'recovery' }
+      expect(await authGuard(route('reset-password', {}, '/reset-password', `${hash}&type=recovery`))).toEqual({ path: '/reset-password', query, hash: '', replace: true })
+      expect(await authGuard(route('reset-password', query, '/reset-password'))).toBe(true)
+      expect(await authGuard(route('reset-password', {}, '/reset-password'))).toEqual({ name: 'dms' })
+    })
+
+    it('leaves other hashes alone', async () => {
+      signIn()
+      expect(await authGuard(route('dms', {}, '/channels/@me', '#message-1'))).toBe(true)
+      expect(await authGuard(route('reset-password', { type: 'recovery' }, '/reset-password', '#error=access_denied&error_code=otp_expired'))).toBe(true)
+    })
   })
 
   it('keeps the OAuth consent request when sending a signed-out visitor to /login', async () => {

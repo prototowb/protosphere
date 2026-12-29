@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { isLocalMode } from '@/lib/backend'
 import { supabase } from '@/lib/supabase'
 
+const route = useRoute()
 const status = ref<'loading' | 'success' | 'error' | 'local'>('loading')
 const errorMsg = ref('')
 const confirmationType = ref('')
@@ -12,10 +14,9 @@ onMounted(async () => {
     status.value = 'local'
     return
   }
-  const hash = window.location.hash
-  const params = new URLSearchParams(hash.replace('#', ''))
-  const type = params.get('type')
-  confirmationType.value = type ?? ''
+  // Put there by the route guard, which removes the session from the address.
+  const type = route.query.type
+  confirmationType.value = typeof type === 'string' ? type : ''
 
   if (type === 'signup' || type === 'email_change') {
     // Supabase auto-handles the token in the URL; just check if session is now set

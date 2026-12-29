@@ -31,7 +31,7 @@ const mentionsStore = useMentionsStore()
 const dmsStore = useDmsStore()
 const dmTabsStore = useDmTabsStore()
 const { totalDmUnread, unreadDmGroupIds } = useDmUnread()
-const { createServer, joinServer, leaveServer, deleteServer, regenerateInviteCode } = useServers()
+const { createServer, joinServer, leaveServer, deleteServer, getInviteCode, regenerateInviteCode } = useServers()
 const { fetchCommunity } = useCommunity()
 const contextMenuStore = useContextMenuStore()
 const rolesStore = useRolesStore()
@@ -174,8 +174,12 @@ function onSpaceContext(event: MouseEvent, server: typeof serversStore.servers[0
   const isOwner = server.owner_id === authStore.user?.id
   contextMenuStore.show(event, serverIconContextItems({
     isOwner,
-    onInvite: () => {
-      inviteDialog.value = { code: server.invite_code ?? '', serverId: server.id, isOwner }
+    onInvite: async () => {
+      try {
+        inviteDialog.value = { code: await getInviteCode(server.id), serverId: server.id, isOwner }
+      } catch {
+        toastStore.show('The invite code could not be loaded', 'error')
+      }
     },
     onServerSettings: () => router.push(`/servers/${server.id}/settings`),
     onMarkRead: () => {

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { isLocalMode } from '@/lib/backend'
 import { supabase } from '@/lib/supabase'
+
+const route = useRoute()
 const newPassword = ref('')
 const confirmPassword = ref('')
 const loading = ref(false)
@@ -11,9 +14,8 @@ const invalidLink = ref(false)
 
 onMounted(() => {
   if (isLocalMode) return
-  const hash = window.location.hash
-  const params = new URLSearchParams(hash.replace('#', ''))
-  const type = params.get('type')
+  // Put there by the route guard, which removes the session from the address.
+  const type = route.query.type
   if (type !== 'recovery') {
     invalidLink.value = true
   }

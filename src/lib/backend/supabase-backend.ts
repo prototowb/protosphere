@@ -1,4 +1,4 @@
-import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardSummary, BoardWithItems } from '@/lib/types'
+import type { Profile, Server, SpaceInvitation, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardSummary, BoardWithItems } from '@/lib/types'
 import { isUuid } from '@/lib/boards'
 import type { Backend } from './types'
 import { supabase } from '@/lib/supabase'
@@ -260,10 +260,9 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async create(input, ownerId) {
-        const invite_code = Math.random().toString(36).substring(2, 10)
         const { data, error } = await client
           .from('servers')
-          .insert({ ...input, owner_id: ownerId, invite_code })
+          .insert({ ...input, owner_id: ownerId })
           .select()
           .single()
         if (error) throw error
@@ -319,23 +318,27 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async getByInviteCode(code) {
-        const { data, error } = await client
-          .from('servers')
-          .select('*')
-          .eq('invite_code', code)
-          .single()
+        const { data, error } = await client.rpc('get_space_by_invite', { p_code: code }).single()
         if (error) throw error
-        return data as Server
+        return data as SpaceInvitation
+      },
+
+      async getInviteCode(id) {
+        const { data, error } = await client.from('space_invite_codes').select('code').eq('server_id', id).single()
+        if (error) throw error
+        return data.code as string
+      },
+
+      async joinWithCode(code) {
+        const { data, error } = await client.rpc('join_space', { p_code: code })
+        if (error) throw error
+        return data as string
       },
 
       async regenerateInviteCode(id) {
-        const code = Math.random().toString(36).substring(2, 10)
-        const { error } = await client
-          .from('servers')
-          .update({ invite_code: code })
-          .eq('id', id)
+        const { data, error } = await client.rpc('regenerate_space_invite', { p_server_id: id })
         if (error) throw error
-        return code
+        return data as string
       },
     },
 
