@@ -135,6 +135,8 @@ The central communication hub for a single online community. Protosphere provide
 | `dm_notification_preferences` | DM mute settings per user | dm_group_id, user_id, mute_level |
 | `notification_preferences` | Per-channel notification level | channel_id, user_id, level |
 
+**Message retention:** `messages.expires_at` defaults to 3 days and `direct_messages.expires_at` to 6 months; `NULL` means the row never expires (messages turned into forum posts). The channel, DM, pin and search queries filter expired rows. The `pg_cron` job `cleanup-expired-messages` (migration 060) deletes them nightly at 02:00 UTC, pinned messages included. It keeps every message that a forum post refers to, because the post displays it. Check its runs with `SELECT start_time, status, return_message FROM cron.job_run_details ORDER BY start_time DESC LIMIT 7;`.
+
 ### Auth & Identity (M17–M19 + post-M25)
 
 | Table | Purpose | Key Fields |

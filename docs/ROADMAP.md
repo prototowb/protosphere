@@ -41,7 +41,7 @@ Next free ticket: PTSPH-207.
 ### Phase 1 — Server-side enforcement
 - Move the remaining community rules into the database, so the client keeps only UX hints (details tracked privately).
 - Server-written audit trail.
-- Retention job on `pg_cron` with failure alerting.
+- Failure alerting for the retention job (it runs on `pg_cron` since migration 060, PTSPH-223).
 - Resolve the remaining Supabase security-linter items.
 - One permission model shared by client and SQL.
 

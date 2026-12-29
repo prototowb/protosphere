@@ -55,6 +55,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-223 — Message retention scheduled in the database 🔄 in the databases since 2026-12-29, PR open
+
+Migration **060** schedules `cleanup_expired_messages()` with `pg_cron`, nightly at 02:00 UTC, and replaces the GitHub Actions workflow `cleanup.yml` (removed). The job needs no service key outside the project. The function now also keeps every message that a forum post was made from, whatever its `expires_at`; its grants and the retention periods are unchanged. Rolled-back suite: `supabase/tests/060_message_retention_schedule.sql` (19 checks). Applied to staging 2026-12-28 and to production 2026-12-29. The scheduled job's first run on staging succeeded (2026-12-29 02:00 UTC). No app code changes.
+
 ### PTSPH-218 — RLS helper functions in schema `private` ✅ deployed 2026-12-23 (#56, #58)
 
 Migration **058** moves `is_server_member`, `has_role_or_above`, `is_dm_member`, `user_has_permission` and `is_registration_moderator` from `public` to `private`, which the Data API does not serve. Policies refer to functions by OID, so all 44 that use them are unchanged. `guard_profile_update` now calls `private.is_registration_moderator`. New policies must use the schema-qualified names. Rolled-back suite: `supabase/tests/058_rls_helpers_private_schema.sql` (90 checks). No app code changes.
