@@ -55,6 +55,12 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-233 — One rule for banning, removing and changing members (built, not deployed)
+
+Migration **070**: the owner, admins and roles with Ban Members ban people; the space's owner is out of reach, and people who may ban are for the owner only. A ban ends the membership in the same step. The app hides the buttons that wouldn't work and says so when a ban fails.
+
+Suite: `supabase/tests/070_ban_and_member_rules.sql` (70 checks). Suite 058 follows the new rule and needs 070. Apply 070 before deploying the app; the older app works with it.
+
 ### PTSPH-230, 231, 232 — Membership rules, public profile fields, clean address after signing in ✅ deployed 2026-12-29 (#67, #68)
 
 - **PTSPH-230**, migration **068**: roles count for members only, invite codes are checked by the database, creating a private space works, and the owner of a community that is set up doesn't change by itself.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  canActOnMember,
   Permission,
   PermissionPresets,
   hasPermission,
@@ -209,5 +210,29 @@ describe('PermissionPresets', () => {
 
   it('ADMINISTRATOR bypasses all checks', () => {
     expect(hasPermission(PermissionPresets.ADMINISTRATOR, Permission.MANAGE_SPACE)).toBe(true)
+  })
+})
+
+describe('canActOnMember', () => {
+  const as = (role: string, user_id = 'target') => ({ user_id, role })
+
+  it('lets admins and moderators act on members and moderators', () => {
+    expect(canActOnMember('owner', 'actor', as('member'))).toBe(true)
+    expect(canActOnMember('owner', 'actor', as('moderator'))).toBe(true)
+  })
+
+  it('leaves admins to the owner', () => {
+    expect(canActOnMember('owner', 'actor', as('admin'))).toBe(false)
+    expect(canActOnMember('owner', 'owner', as('admin'))).toBe(true)
+  })
+
+  it('protects the owner whatever their role says, and yourself', () => {
+    expect(canActOnMember('owner', 'actor', as('member', 'owner'))).toBe(false)
+    expect(canActOnMember('owner', 'owner', as('owner', 'owner'))).toBe(false)
+    expect(canActOnMember('owner', 'actor', as('member', 'actor'))).toBe(false)
+  })
+
+  it('allows nothing before the space is loaded', () => {
+    expect(canActOnMember(undefined, 'actor', as('member'))).toBe(false)
   })
 })

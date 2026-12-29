@@ -718,7 +718,7 @@ CREATE POLICY "messages_insert" ON messages FOR INSERT WITH CHECK (
 -- servers: owner can update/delete
 -- channels: admin+ can create/update/delete
 -- reactions: members can add/remove own
--- bans: mod+ can insert, admin+ can delete
+-- bans: admin+ or Ban Members can insert, admin+ can delete
 ```
 
 ---

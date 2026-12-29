@@ -637,8 +637,8 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         return data as (Ban & { profile: Profile })[]
       },
 
+      // The database ends the membership (migration 070).
       async add(serverId: string, userId: string, bannedBy: string, reason = '') {
-        await client.from('members').delete().eq('server_id', serverId).eq('user_id', userId)
         const { data, error } = await client
           .from('bans')
           .insert({ server_id: serverId, user_id: userId, banned_by: bannedBy, reason })

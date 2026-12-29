@@ -1,6 +1,6 @@
 import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessageMember, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 import type { AuthSession, Backend } from './types'
-import { serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
+import { canActOnMember, serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
 import { isFieldVisibleTo } from '@/lib/integrations'
 import { isUuid, isValidSlug, publishRequirements } from '@/lib/boards'
 
@@ -814,9 +814,13 @@ export function createLocalBackend(): Backend {
       },
 
       async add(serverId: string, userId: string, bannedBy: string, reason = '') {
-        // Kick from server first
         let members = readJson<Member[]>(KEYS.members, [])
-        members = members.filter((m) => !(m.server_id === serverId && m.user_id === userId))
+        const isTarget = (m: Member) => m.server_id === serverId && m.user_id === userId
+        const ownerId = readJson<Server[]>(KEYS.servers, []).find((s) => s.id === serverId)?.owner_id
+        if (!canActOnMember(ownerId, bannedBy, members.find(isTarget) ?? { user_id: userId, role: 'member' })) {
+          throw new Error("You can't ban this person")
+        }
+        members = members.filter((m) => !isTarget(m))
         writeJson(KEYS.members, members)
         removeRolesIn(serverId, userId)
 
