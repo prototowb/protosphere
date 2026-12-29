@@ -55,6 +55,14 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-230, 231, 232 — Membership rules, public profile fields, clean address after signing in (built, not deployed)
+
+- **PTSPH-230**, migration **068**: roles count for members only, invite codes are checked by the database, creating a private space works, and the owner of a community that is set up doesn't change by itself.
+- **PTSPH-231**, migration **069**: signed out, a profile shows username, display name and picture.
+- **PTSPH-232**: after a sign-in or an email link the session no longer stays in the address.
+
+068 drops `servers.invite_code`, which the older app reads: deploy the app right after it. Suite: `supabase/tests/068_space_membership_rules.sql` (64 checks, covers 069). The suites 058, 062, 063 and 065 follow the new rules and need 068.
+
 ### PTSPH-228 — Write rules of the forum ✅ deployed 2026-12-29 (#65, #66)
 
 Migration **066**: writing in the forum needs membership in the post's space, as reading does, and users write only the columns the app uses. No app code changes. See PROJECT_ARCHITECTURE.md § "Forum write rules". Rolled-back suite: `supabase/tests/066_forum_write_rules.sql` (49 checks).

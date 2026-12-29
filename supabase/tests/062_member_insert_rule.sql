@@ -1,28 +1,23 @@
 -- Regression suite for migration 062 (insert rule of members).
 --
--- Runs entirely inside a transaction that ends in ROLLBACK: it applies 062
--- twice (it is idempotent) and then adds membership rows as real `anon` /
--- `authenticated` users (forged request.jwt.claims).
+-- Runs entirely inside a transaction that ends in ROLLBACK and adds membership
+-- rows as real `anon` / `authenticated` users (forged request.jwt.claims).
 --
 -- Local stack:
 --
---   docker cp supabase/migrations/062_member_insert_rule.sql supabase_db_protocode-chat:/tmp/062.sql
 --   docker cp supabase/tests/062_member_insert_rule.sql      supabase_db_protocode-chat:/tmp/t062.sql
 --   MSYS_NO_PATHCONV=1 docker exec supabase_db_protocode-chat psql -U postgres -d postgres -tA -f /tmp/t062.sql
 --
 -- Every result line should start with PASS; the last line is
--- `SUMMARY <passed>/<total> PASS`. On a database where 062 is already applied,
--- drop the two \i lines. Anywhere other than a local stack, run it only as a
--- rolled-back dry run.
+-- `SUMMARY <passed>/<total> PASS`. Anywhere other than a local stack, run it
+-- only as a rolled-back dry run.
 --
--- Requires a database at 061 or later with at least two profiles.
+-- Requires a database at 068 or later with at least two profiles: since 068 a
+-- restricted space is joined with its code (see 068_space_membership_rules.sql).
 
 \set ON_ERROR_STOP on
 \set QUIET on
 BEGIN;
-
-\i /tmp/062.sql
-\i /tmp/062.sql
 
 -- ── Fixtures (as postgres, all rolled back) ────────────────────────────────
 -- O owns five new spaces, U is another profile and joins none of them yet:
@@ -68,7 +63,7 @@ END $$;
 
 SELECT NULL FROM (SELECT current_setting('t.o') AS o, current_setting('t.u') AS u) p, LATERAL (
   SELECT pg_temp.joins('public space, as member: accepted',               'authenticated', p.u, p.u, 1, 'member', true)
-  UNION ALL SELECT pg_temp.joins('restricted space, as member: accepted',     'authenticated', p.u, p.u, 2, 'member', true)
+  UNION ALL SELECT pg_temp.joins('restricted space, without its code: refused', 'authenticated', p.u, p.u, 2, 'member', false)
   UNION ALL SELECT pg_temp.joins('private space, as member: refused',         'authenticated', p.u, p.u, 3, 'member', false)
   UNION ALL SELECT pg_temp.joins('banned, as member: refused',                'authenticated', p.u, p.u, 4, 'member', false)
   UNION ALL SELECT pg_temp.joins('banned, as owner: refused',                 'authenticated', p.u, p.u, 4, 'owner', false)

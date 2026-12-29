@@ -3,14 +3,14 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useServers } from '@/composables/useServers'
 import { backend } from '@/lib/backend'
-import type { Server } from '@/lib/types'
+import type { SpaceInvitation } from '@/lib/types'
 
 const route = useRoute()
 const router = useRouter()
 const { joinServer } = useServers()
 
 const code = route.params.code as string
-const server = ref<Server | null>(null)
+const server = ref<SpaceInvitation | null>(null)
 const error = ref('')
 const loading = ref(true)
 const joining = ref(false)

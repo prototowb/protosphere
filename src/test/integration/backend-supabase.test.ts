@@ -136,7 +136,7 @@ describe('Supabase — servers', () => {
   it('create returns a server with an invite code', async () => {
     const server = await b.servers.create({ name: 'Integration Space' }, userId)
     expect(server.name).toBe('Integration Space')
-    expect(server.invite_code).toBeTruthy()
+    expect(await b.servers.getInviteCode(server.id)).toBeTruthy()
     expect(server.owner_id).toBe(userId)
   })
 

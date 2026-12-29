@@ -41,6 +41,7 @@ const KEYS = {
   space_integration_reqs: 'protosphere_space_integration_reqs',
   boards: 'protosphere_boards',
   board_items: 'protosphere_board_items',
+  invite_codes: 'protosphere_invite_codes',
 } as const
 
 interface StoredUser {
@@ -64,7 +65,22 @@ function writeJson(key: string, value: unknown): void {
 }
 
 function generateInviteCode(): string {
-  return Math.random().toString(36).substring(2, 10)
+  return crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+}
+
+/** Invite codes by space id. */
+const inviteCodes = () => readJson<Record<string, string>>(KEYS.invite_codes, {})
+function serverOfCode(code: string): Server {
+  const id = Object.entries(inviteCodes()).find(([, c]) => c === code)?.[0]
+  const server = readJson<Server[]>(KEYS.servers, []).find((s) => s.id === id)
+  if (!server) throw new Error('Invalid invite code')
+  return server
+}
+
+/** Roles in a space end with the membership, as in the database. */
+function removeRolesIn(serverId: string, userId: string) {
+  const roleIds = readJson<Role[]>(KEYS.roles, []).filter((r) => r.server_id === serverId).map((r) => r.id)
+  writeJson(KEYS.user_roles, readJson<UserRole[]>(KEYS.user_roles, []).filter((ur) => ur.user_id !== userId || !roleIds.includes(ur.role_id)))
 }
 
 // ── Boards ───────────────────────────────────────────────────────────────────
@@ -117,7 +133,7 @@ export function createLocalBackend(): Backend {
     sessionCallback?.(session)
   }
 
-  return {
+  const local: Backend = {
     auth: {
       async login(email: string, password: string) {
         const users = readJson<StoredUser[]>(KEYS.users, [])
@@ -335,7 +351,6 @@ export function createLocalBackend(): Backend {
           description: data.description ?? '',
           icon_url: data.icon_url ?? null,
           owner_id: ownerId,
-          invite_code: generateInviteCode(),
           is_public: false,
           member_count: 1,
           visibility: data.visibility ?? 'public',
@@ -345,6 +360,7 @@ export function createLocalBackend(): Backend {
         }
         servers.push(server)
         writeJson(KEYS.servers, servers)
+        writeJson(KEYS.invite_codes, { ...inviteCodes(), [server.id]: generateInviteCode() })
 
         // Auto-join owner
         const member: Member = {
@@ -418,10 +434,19 @@ export function createLocalBackend(): Backend {
       },
 
       async getByInviteCode(code) {
-        const servers = readJson<Server[]>(KEYS.servers, [])
-        const server = servers.find((s) => s.invite_code === code)
-        if (!server) throw new Error('Invalid invite code')
-        return server
+        const { id, name, description, icon_url } = serverOfCode(code)
+        const member_count = readJson<Member[]>(KEYS.members, []).filter((m) => m.server_id === id).length
+        return { id, name, description, icon_url, member_count }
+      },
+
+      async getInviteCode(id) {
+        return inviteCodes()[id]!
+      },
+
+      async joinWithCode(code) {
+        const { id } = serverOfCode(code)
+        await local.members.join(id, currentUserId())
+        return id
       },
 
       async regenerateInviteCode(id) {
@@ -430,8 +455,7 @@ export function createLocalBackend(): Backend {
         if (!server) throw new Error('Server not found')
 
         const code = generateInviteCode()
-        server.invite_code = code
-        writeJson(KEYS.servers, servers)
+        writeJson(KEYS.invite_codes, { ...inviteCodes(), [id]: code })
         return code
       },
     },
@@ -558,6 +582,7 @@ export function createLocalBackend(): Backend {
           (m) => !(m.server_id === serverId && m.user_id === userId),
         )
         writeJson(KEYS.members, members)
+        removeRolesIn(serverId, userId)
 
         const servers = readJson<Server[]>(KEYS.servers, [])
         const server = servers.find((s) => s.id === serverId)
@@ -793,6 +818,7 @@ export function createLocalBackend(): Backend {
         let members = readJson<Member[]>(KEYS.members, [])
         members = members.filter((m) => !(m.server_id === serverId && m.user_id === userId))
         writeJson(KEYS.members, members)
+        removeRolesIn(serverId, userId)
 
         const bans = readJson<Ban[]>(KEYS.bans, [])
         const existing = bans.find((b) => b.server_id === serverId && b.user_id === userId)
@@ -2253,4 +2279,5 @@ export function createLocalBackend(): Backend {
       },
     },
   }
+  return local
 }

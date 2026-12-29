@@ -43,8 +43,7 @@ export function useServers() {
 
   async function joinServer(inviteCode: string) {
     if (!authStore.user?.id) return
-    const server = await backend.servers.getByInviteCode(inviteCode)
-    await backend.members.join(server.id, authStore.user.id)
+    const server = await backend.servers.get(await backend.servers.joinWithCode(inviteCode))
     if (!serversStore.servers.some((s) => s.id === server.id)) {
       serversStore.servers.push(server)
     }
@@ -79,6 +78,10 @@ export function useServers() {
     backend.audit_log.log(serverId, authStore.user.id, 'member.unban', 'member', userId).catch(() => {})
   }
 
+  async function getInviteCode(serverId: string) {
+    return await backend.servers.getInviteCode(serverId)
+  }
+
   async function regenerateInviteCode(serverId: string) {
     return await backend.servers.regenerateInviteCode(serverId)
   }
@@ -93,6 +96,7 @@ export function useServers() {
     kickMember,
     banMember,
     unbanMember,
+    getInviteCode,
     regenerateInviteCode,
   }
 }
