@@ -126,12 +126,12 @@ describe('BoardEditorPage', () => {
   })
 
   it('does not save a published board that would become incomplete', async () => {
-    boards.get.mockResolvedValue(board({ status: 'published', slug: 'mine' }))
+    boards.get.mockResolvedValue(board({ status: 'published', slug: 'mine', items: [item(0), item(1)] }))
     const { wrapper } = await open('/boards/b1/edit')
     await wrapper.find('button[aria-label="Remove source 1"]').trigger('click')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(toast).toHaveBeenCalledWith('This board is public, so it needs: at least 3 sources', 'warning')
+    expect(toast).toHaveBeenCalledWith('This board is public, so it needs: at least 2 sources', 'warning')
     expect(boards.saveItems).not.toHaveBeenCalled()
   })
 

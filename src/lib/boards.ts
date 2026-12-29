@@ -12,7 +12,7 @@ export const BOARD_LIMITS = {
   url: 2048,
   slugMin: 3,
   slugMax: 80,
-  minPublishedItems: 3,
+  minPublishedItems: 2,
   maxItems: 200,
 } as const
 
@@ -163,7 +163,7 @@ export function boardErrorMessage(error: unknown, fallback: string): string {
     case 'PGRST116':
       return 'This board is not available, or you may not change it any more.'
     case '23514':
-      if (message?.includes('three sources')) return 'A published board needs at least three sources.'
+      if (message?.includes('two sources')) return 'A published board needs at least two sources.'
       if (message?.includes('note on every')) return 'A published board needs a note on every source.'
       if (message?.includes('200 sources')) return `A board holds at most ${BOARD_LIMITS.maxItems} sources.`
       return 'Something on this board is missing or too long.'
