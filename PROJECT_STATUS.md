@@ -16,10 +16,10 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 ```
 
 **Latest deploy state (2026-12-29)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `1780ed03`, built from `d45d03a7` (release #66): forum write rules (PTSPH-228) and two sources per board (PTSPH-229). staging-chat.protocode.xyz serves `dist-development` `bcb30bf0`, built from `f315c3b2`, the same code.
+- **Live:** chat.protocode.xyz serves `dist-main` `02e5d086`, built from `82100124` (release #68): membership rules for roles and invite codes (PTSPH-230), public profile fields (PTSPH-231), clean address after signing in (PTSPH-232). staging-chat.protocode.xyz serves `dist-development` `7dc93494`, built from `2e7358d3`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
-- **Live check 2026-12-29** (bundle `index-nyKTMboZ.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, a board, the editor and the community settings go to `/login?redirect=` with the path kept. Signed in, boards and forum comments were checked on staging.
-- Migrations 050–067 are applied to both Supabase projects (060–067: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
+- **Live check 2026-12-29** (bundle `index-T-vN5faM.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, boards and forum comments were checked on staging.
+- Migrations 050–069 are applied to both Supabase projects (060–069: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -55,13 +55,13 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-230, 231, 232 — Membership rules, public profile fields, clean address after signing in (built, not deployed)
+### PTSPH-230, 231, 232 — Membership rules, public profile fields, clean address after signing in ✅ deployed 2026-12-29 (#67, #68)
 
 - **PTSPH-230**, migration **068**: roles count for members only, invite codes are checked by the database, creating a private space works, and the owner of a community that is set up doesn't change by itself.
 - **PTSPH-231**, migration **069**: signed out, a profile shows username, display name and picture.
 - **PTSPH-232**: after a sign-in or an email link the session no longer stays in the address.
 
-068 drops `servers.invite_code`, which the older app reads: deploy the app right after it. Suite: `supabase/tests/068_space_membership_rules.sql` (64 checks, covers 069). The suites 058, 062, 063 and 065 follow the new rules and need 068.
+On any other database: 068 drops `servers.invite_code`, which the older app reads, so deploy the app right after it. Suite: `supabase/tests/068_space_membership_rules.sql` (64 checks, covers 069). The suites 058, 062, 063 and 065 follow the new rules and need 068.
 
 ### PTSPH-228 — Write rules of the forum ✅ deployed 2026-12-29 (#65, #66)
 

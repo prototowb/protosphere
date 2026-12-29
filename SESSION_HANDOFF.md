@@ -3,13 +3,13 @@
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
 **Updated**: 2026-12-29
-**Last session focus**: forum write rules (PTSPH-228, migration 066) and two sources for boards (PTSPH-229, 067). Before that: release #64 (2026-12-29): boards and the database changes of PTSPH-221, 223, 224, 225 and 227. Before that: PTSPH-218 and PTSPH-219 (2026-12-23); PTSPH-217 (2026-12-17); PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
+**Last session focus**: membership rules for roles and invite codes (PTSPH-230, migration 068), public profile fields (PTSPH-231, 069), clean address after signing in (PTSPH-232). Before that: forum write rules (PTSPH-228, 066) and two sources for boards (PTSPH-229, 067); release #64 (2026-12-29): boards and the database changes of PTSPH-221, 223, 224, 225 and 227. Before that: PTSPH-218 and PTSPH-219 (2026-12-23); PTSPH-217 (2026-12-17); PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
 
 ---
 
 ## Start here
 
-0. **Built, not deployed: PTSPH-230, 231 and 232** (migrations 068 and 069 plus app changes), see PROJECT_STATUS.md. The database comes first, the app right after it. The local stack is at 069.
+0. **Live since 2026-12-29: PTSPH-230, 231 and 232** (#67, release #68), migrations 068 and 069, see PROJECT_STATUS.md. **A new column of `profiles` is closed to signed-out visitors unless its migration grants it to `anon`.** People join a space with `join_space(code)`, or directly if it is public. On any other database, apply 068 right before deploying the app.
 0. **Live since 2026-12-29: PTSPH-228 and PTSPH-229** (#65, release #66), migrations 066 and 067. On production 067 is recorded before 066; they don't depend on each other. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
 0. **Live since 2026-12-29: boards (PTSPH-226)** at `/boards`, migration 065. 065 is on staging and prod since 2026-12-29. **On any other database, apply it before deploying the app**: the community settings page writes `home_space_id`. Nobody can publish until the community owner has chosen the home space (set by the migration if there is exactly one space). See PROJECT_ARCHITECTURE.md § "Boards".
 0. **Live since 2026-12-29:** migrations 060 (PTSPH-223), 061 (PTSPH-221), 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227). No app code changes, except that the workflow `cleanup.yml` is gone.
