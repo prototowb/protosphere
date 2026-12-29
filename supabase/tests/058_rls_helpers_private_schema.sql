@@ -68,6 +68,8 @@ SELECT NULL FROM set_config('t.c', (SELECT id::text FROM channels
   WHERE server_id = current_setting('t.s', true)::uuid ORDER BY position, created_at, id LIMIT 1), true);
 SELECT NULL FROM set_config('t.r', (SELECT id::text FROM roles
   WHERE server_id = current_setting('t.s', true)::uuid ORDER BY position, id LIMIT 1), true);
+-- Since 064 only the community owner handles registrations, so A is that too.
+UPDATE community_settings SET owner_id = current_setting('t.a', true)::uuid;
 SELECT NULL FROM set_config('t.b', (SELECT p.id::text FROM profiles p
   WHERE p.id <> current_setting('t.a', true)::uuid
     AND NOT EXISTS (SELECT 1 FROM members m WHERE m.server_id = current_setting('t.s', true)::uuid AND m.user_id = p.id)

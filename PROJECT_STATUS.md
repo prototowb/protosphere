@@ -55,6 +55,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-227 — Community settings, registrations and space ownership 🔄 built, local only
+
+Migration **064**: community settings and `account_status` belong to the community owner, and a space's `owner_id` to the owner of the space. Roles belong to one space and don't count for the community as a whole. The setup wizard is unchanged. Rolled-back suite: `supabase/tests/064_community_administration.sql` (16 checks). No app code changes.
+
 ### PTSPH-225 — Reports and audit log entries without a space 🔄 built, local only
 
 Deleting a space keeps its reports and audit log entries and clears their `server_id`. Migration **063** gives these rows to the community owner. Rows of an existing space are unchanged. Rolled-back suite: `supabase/tests/063_moderation_rows_without_space.sql` (14 checks). No app code changes.
