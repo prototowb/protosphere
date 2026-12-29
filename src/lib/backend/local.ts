@@ -95,7 +95,7 @@ function changeBoard(id: string, updates: Partial<Board>, from?: Board['status']
 function requirePublishable(intro: string, items: { note: string }[]): void {
   const [introduction, count, notes] = publishRequirements(intro, items)
   if (!introduction!.met) throw boardError('23514', 'a published board needs an introduction')
-  if (!count!.met) throw boardError('23514', 'a published board needs at least three sources')
+  if (!count!.met) throw boardError('23514', 'a published board needs at least two sources')
   if (!notes!.met) throw boardError('23514', 'a published board needs a note on every source')
 }
 

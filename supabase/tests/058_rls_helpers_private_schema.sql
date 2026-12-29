@@ -232,13 +232,13 @@ CREATE VIEW pg_temp.actual_policies AS
   JOIN pg_proc f ON f.oid = d.refobjid
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
     AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')
-    AND pc.relname <> 'boards';  -- 065, newer than this suite
+    AND pc.relname <> 'boards' AND pc.relname NOT LIKE 'forum%';  -- 065 and 066, newer than this suite
 SELECT pg_temp.check('the 44 expected policies call the five helpers, no more, no fewer', $q$
   NOT EXISTS (SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies EXCEPT SELECT tbl, pol FROM pg_temp.actual_policies)
   AND NOT EXISTS (SELECT tbl, pol FROM pg_temp.actual_policies EXCEPT SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies)
   AND (SELECT count(*) FROM pg_temp.actual_policies) = 44$q$);
 SELECT pg_temp.check('46 policy -> helper dependencies', $q$(SELECT count(*) FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
-  JOIN pg_policy po ON po.oid = d.objid AND po.polrelid IS DISTINCT FROM to_regclass('public.boards')
+  JOIN pg_policy po ON po.oid = d.objid JOIN pg_class pc ON pc.oid = po.polrelid AND pc.relname <> 'boards' AND pc.relname NOT LIKE 'forum%'
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
     AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')) = 46$q$);
 SELECT pg_temp.check('nothing but policies depends on the helpers', $q$NOT EXISTS (SELECT 1 FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid

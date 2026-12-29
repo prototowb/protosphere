@@ -1,6 +1,6 @@
--- Regression suite for migration 065 (boards).
+-- Regression suite for migrations 065 and 067 (boards).
 --
--- Runs entirely inside a transaction that ends in ROLLBACK: it applies 065,
+-- Runs entirely inside a transaction that ends in ROLLBACK: it applies both,
 -- then works with boards as real `anon` / `authenticated` users (forged
 -- request.jwt.claims). After every step the checks that belong to the end of a
 -- transaction are run.
@@ -8,13 +8,14 @@
 -- Local stack:
 --
 --   docker cp supabase/migrations/065_boards.sql supabase_db_protocode-chat:/tmp/065.sql
+--   docker cp supabase/migrations/067_board_min_sources.sql supabase_db_protocode-chat:/tmp/067.sql
 --   docker cp supabase/tests/065_boards.sql      supabase_db_protocode-chat:/tmp/t065.sql
 --   MSYS_NO_PATHCONV=1 docker exec supabase_db_protocode-chat psql -U postgres -d postgres -tA -f /tmp/t065.sql
 --
 -- Every result line should start with PASS; the last line is
 -- `SUMMARY <passed>/<total> PASS`. On a database where 065 is already applied,
--- drop the \i line. Anywhere other than a local stack, run it only as a
--- rolled-back dry run.
+-- drop its \i line; 067 is idempotent. Anywhere other than a local stack, run
+-- it only as a rolled-back dry run.
 --
 -- Requires a database at 065 with at least three profiles.
 
@@ -23,6 +24,7 @@
 BEGIN;
 
 \i /tmp/065.sql
+\i /tmp/067.sql
 
 CREATE TABLE pg_temp.results (name text, ok boolean, got text);
 
@@ -116,9 +118,9 @@ SELECT pg_temp.step('reads the private board', 'p', $q$SELECT 1 FROM boards WHER
 SELECT pg_temp.step('reads somebody''s private board', 'x', $q$SELECT 1 FROM boards WHERE id = {b}$q$, '0');
 SELECT pg_temp.step('reads a private board', 'm', $q$SELECT 1 FROM boards WHERE id = {b}$q$, '0');
 SELECT pg_temp.step('reads a private board', 'anon', $q$SELECT 1 FROM boards WHERE id = {b}$q$, '0');
-SELECT pg_temp.step('adds three items, one without a note', 'p', $q$INSERT INTO board_items (board_id, url, title, note, section, position) VALUES
+SELECT pg_temp.step('adds two items, one without a note', 'p', $q$INSERT INTO board_items (board_id, url, title, note, section, position) VALUES
   ({b}, 'https://learn.example.org/lesson/1/2/3?course=python', 'one', 'why', 'Start', 1),
-  ({b}, 'https://example.org', 'two', 'why', 'Start', 2), ({b}, 'https://example.org/a(b)#c', 'three', ' ', NULL, 3)$q$, '3');
+  ({b}, 'https://example.org/a(b)#c', 'two', ' ', NULL, 2)$q$, '2');
 SELECT pg_temp.step('adds an item to somebody''s board', 'x', $q$INSERT INTO board_items (board_id, url, title) VALUES ({b}, 'https://example.org', 'no')$q$, '42501');
 SELECT pg_temp.step('reads items of a private board', 'x', $q$SELECT 1 FROM board_items WHERE board_id = {b}$q$, '0');
 SELECT pg_temp.step('reads items of a private board', 'anon', $q$SELECT 1 FROM board_items WHERE board_id = {b}$q$, '0');
@@ -134,15 +136,18 @@ FROM unnest(ARRAY['http://example.org', 'javascript:alert(1)', 'data:text/html,x
 SELECT pg_temp.step('adds an item without a title', 'p', $q$INSERT INTO board_items (board_id, url, title) VALUES ({b}, 'https://example.org', ' ')$q$, '23514');
 SELECT pg_temp.step('creates a board without a title', 'p', $q$INSERT INTO boards (space_id, title) VALUES ({h}, '  ')$q$, '23514');
 SELECT pg_temp.step('writes an introduction that is too long', 'p', $q$UPDATE boards SET intro = repeat('x', 4001) WHERE id = {b}$q$, '23514');
-SELECT pg_temp.step('adds more than 200 items', 'p', $q$INSERT INTO board_items (board_id, url, title) SELECT {b}, 'https://example.org', 'n' FROM generate_series(1, 198)$q$, '23514');
+SELECT pg_temp.step('adds more than 200 items', 'p', $q$INSERT INTO board_items (board_id, url, title) SELECT {b}, 'https://example.org', 'n' FROM generate_series(1, 199)$q$, '23514');
 
 -- ── Publishing ──────────────────────────────────────────────────────────────
 SELECT pg_temp.step('writes ' || c, 'p', format('UPDATE boards SET %s WHERE id = {b}', c), '42501')
 FROM unnest(ARRAY['status = ''published''', 'slug = ''abc''', 'owner_id = {x}', 'space_id = {s}', 'copied_from = NULL', 'published_at = now()']) c;
 SELECT pg_temp.step('publishes with a note missing', 'p', $q$SELECT publish_board({b}, 'board-065')$q$, '23514');
-SELECT pg_temp.step('adds the missing note', 'p', $q$UPDATE board_items SET note = 'why' WHERE board_id = {b} AND title = 'three'$q$, '1');
+SELECT pg_temp.step('adds the missing note', 'p', $q$UPDATE board_items SET note = 'why' WHERE board_id = {b} AND title = 'two'$q$, '1');
 SELECT pg_temp.step('publishes without an introduction', 'p', $q$SELECT publish_board({b}, 'board-065')$q$, '23514');
 SELECT pg_temp.step('writes the introduction', 'p', $q$UPDATE boards SET intro = 'hello' WHERE id = {b}$q$, '1');
+SELECT pg_temp.step('creates a second board', 'p', $q$INSERT INTO boards (space_id, title, intro) VALUES ({h}, 'F-065', 'hello')$q$, '1');
+SELECT pg_temp.step('gives it one item', 'p', $q$INSERT INTO board_items (board_id, url, title, note) SELECT id, 'https://example.org', 'n', 'why' FROM boards WHERE title = 'F-065'$q$, '1');
+SELECT pg_temp.step('publishes it with one item', 'p', $q$SELECT publish_board((SELECT id FROM boards WHERE title = 'F-065'), 'f-065')$q$, '23514');
 SELECT pg_temp.step('publishes without an address', 'p', $q$SELECT publish_board({b})$q$, '22023');
 SELECT pg_temp.step('publishes with a malformed address', 'p', $q$SELECT publish_board({b}, 'Board 065')$q$, '23514');
 SELECT pg_temp.step('publishes with a reserved address', 'p', $q$SELECT publish_board({b}, 'new')$q$, '23514');
@@ -151,7 +156,7 @@ SELECT pg_temp.step('publishes a board', 'anon', $q$SELECT publish_board({b}, 'b
 SELECT pg_temp.step('publishes the board', 'p', $q$SELECT publish_board({b}, 'board-065')$q$, '1');
 SELECT pg_temp.step('publishes it again', 'p', $q$SELECT publish_board({b}, 'board-065')$q$, '22023');
 SELECT pg_temp.step('reads the published board by its address', 'anon', $q$SELECT 1 FROM boards WHERE slug = 'board-065'$q$, '1');
-SELECT pg_temp.step('reads its items', 'anon', $q$SELECT 1 FROM board_items WHERE board_id = {b}$q$, '3');
+SELECT pg_temp.step('reads its items', 'anon', $q$SELECT 1 FROM board_items WHERE board_id = {b}$q$, '2');
 SELECT pg_temp.step('changes a published board', 'anon', $q$UPDATE boards SET title = 'no' WHERE id = {b}$q$, '42501');
 SELECT pg_temp.step('deletes items of a published board', 'anon', $q$DELETE FROM board_items WHERE board_id = {b}$q$, '42501');
 
@@ -160,7 +165,7 @@ SELECT pg_temp.step('creates a board in the home space', 'x', $q$INSERT INTO boa
 SELECT pg_temp.step('creates a board in their own space', 'x', $q$INSERT INTO boards (space_id, title, intro) VALUES ({s}, 'D-065', 'hello')$q$, '1');
 SELECT set_config('t.c', pg_temp.board_of('x', 'C-065'), true), set_config('t.d', pg_temp.board_of('x', 'D-065'), true);
 SELECT pg_temp.step('adds items to both', 'x', $q$INSERT INTO board_items (board_id, url, title, note)
-  SELECT b::uuid, 'https://example.org', 'n', 'why' FROM unnest(ARRAY[{c}, {d}]) b, generate_series(1, 3)$q$, '6');
+  SELECT b::uuid, 'https://example.org', 'n', 'why' FROM unnest(ARRAY[{c}, {d}]) b, generate_series(1, 2)$q$, '4');
 SELECT pg_temp.step('publishes in the home space without the permission', 'x', $q$SELECT publish_board({c}, 'c-065')$q$, '42501');
 SELECT pg_temp.step('publishes in their own space as its administrator', 'x', $q$SELECT publish_board({d}, 'd-065')$q$, '42501');
 SELECT pg_temp.step('makes their own space the home space', 'x', $q$UPDATE community_settings SET home_space_id = {s}$q$, '0');
@@ -223,7 +228,7 @@ SELECT pg_temp.step('copies a published board', 'anon', $q$SELECT copy_board({b}
 SELECT pg_temp.step('copies a private board', 'p', $q$SELECT copy_board({c})$q$, 'P0002');
 SELECT pg_temp.step('copies a published board without being a member', 'x', $q$SELECT copy_board({b})$q$, '1');
 SELECT pg_temp.holds('the copy is private, complete and names its original', $q$(SELECT c.status = 'private' AND c.slug IS NULL AND c.copied_from = {b}::uuid AND c.copied_from_title = 'B-065 new'
-  AND (SELECT count(*) = 3 FROM board_items WHERE board_id = c.id) FROM boards c WHERE owner_id = {x}::uuid AND copied_from IS NOT NULL)$q$);
+  AND (SELECT count(*) = 2 FROM board_items WHERE board_id = c.id) FROM boards c WHERE owner_id = {x}::uuid AND copied_from IS NOT NULL)$q$);
 SELECT pg_temp.holds('the copy has no discussion yet', $q$(SELECT discussion_id IS NULL FROM boards WHERE owner_id = {x}::uuid AND copied_from IS NOT NULL)$q$);
 SELECT pg_temp.step('opens the discussion without being a member', 'x', $q$SELECT discuss_board({b})$q$, '42501');
 SELECT pg_temp.step('reports a board', 'x', $q$INSERT INTO reports (reporter_id, reported_type, reported_id, server_id, category) VALUES ({x}, 'board', {b}, {h}, 'spam')$q$, '1');
