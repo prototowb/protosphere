@@ -279,6 +279,17 @@ RLS policies use the `private.user_has_permission(server_id, user_id, permission
 - `authenticated` and `service_role` have USAGE on `private`, because the `profiles` guard trigger (`guard_profile_update`) resolves `private.is_registration_moderator` by name at run time. `anon` has none.
 - Never add `private` to the API's exposed schemas (`[api] schemas` in `supabase/config.toml`, and the dashboard's API settings on hosted projects).
 
+### Function grants (migration 061)
+
+A new function is closed until its migration opens it. In `public` only `service_role` may execute it; in `private` no API role may.
+
+- **RPCs:** grant the roles that call them, e.g. `GRANT EXECUTE ON FUNCTION public.my_rpc(UUID) TO authenticated;`.
+- **Helpers used by policies, CHECK constraints or column defaults** (also in `private`): grant the roles that run the query. Without it the query fails with 42501.
+- **Trigger functions:** no grant needed.
+- **`CREATE OR REPLACE`** keeps a function's grants. After `DROP` + `CREATE`, grant them again.
+- **SQL suites:** `pg_temp` helper functions called after `SET ROLE` need a grant too.
+- **Schema `extensions`** keeps the Postgres default (everyone).
+
 ---
 
 ## UI Architecture

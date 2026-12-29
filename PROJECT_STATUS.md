@@ -67,6 +67,10 @@ Migration **058** moves `is_server_member`, `has_role_or_above`, `is_dm_member`,
 
 Migration **059** makes `get_connectable_integrations` and `get_public_user_integrations` callable by `authenticated` and `service_role` only. Possible since PTSPH-217, because every caller now runs with a session. Rolled-back suite: `supabase/tests/059_integration_rpc_grants.sql` (14 checks). No app code changes.
 
+### PTSPH-221 — New functions start without API access 🔄 in the databases since 2026-12-29, PR open
+
+Migration **061** changes the default privileges for functions created by `postgres`: a new function in `public` is executable by `service_role` only, and the migration that creates it grants the roles that call it. Existing functions keep their grants. See PROJECT_ARCHITECTURE.md § "Function grants". Rolled-back suite: `supabase/tests/061_default_function_privileges.sql` (17 checks). Applied to staging 2026-12-28 and to production 2026-12-29. No app code changes.
+
 ### PTSPH-217 — Wait for the initial auth state before guarding routes ✅ deployed 2026-12-17 (#53, #54)
 
 The router guard waits for the stored session to load before it decides on a protected route. Public routes (login, register, password reset, invite and auth-bridge links) still pass at once. A signed-out direct load of a protected page goes to `/login?redirect=<path>` before the page mounts; a signed-in load no longer flashes the login page or an error while the session restores. If the auth state isn't known after 10 s (`AUTH_LOADING_TIMEOUT_MS`), the visitor counts as signed out; a session that arrives later still signs them in. A session ended in a sibling app at start settles as signed out at once. Behaviour change: a signed-out direct load of an unknown path or of `/invite/:code` now goes to `/login?redirect=` (in-app navigation already did). Tests: `src/test/lib/router-guard.test.ts`, `src/test/stores/auth.test.ts`, `src/test/composables/useAuth.test.ts` (558 tests in total). Staging check before the release: 24/24.
