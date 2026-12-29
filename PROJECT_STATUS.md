@@ -19,7 +19,7 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 - **Live:** chat.protocode.xyz serves `dist-main` `546f5dc0`, built from `c17f2163` (release #58): PTSPH-218 and PTSPH-219 on top of PTSPH-206…217. staging-chat.protocode.xyz serves `dist-development` `25dbe4c2`, built from `5bfdd9f2`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
 - **Live check 2026-12-26** (bundle `index-DYZzI6Pg.js`, unchanged): the home, login and register pages render without errors; signed-out direct loads of protected pages go to `/login?redirect=` with the path kept.
-- Migrations 050–059 are applied to both Supabase projects. 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
+- Migrations 050–064 are applied to both Supabase projects (060–064: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -55,19 +55,19 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-227 — Community settings, registrations and space ownership 🔄 built, local only
+### PTSPH-227 — Community settings, registrations and space ownership 🔄 in the databases since 2026-12-29, not merged yet
 
-Migration **064**: community settings and `account_status` belong to the community owner, and a space's `owner_id` to the owner of the space. Roles belong to one space and don't count for the community as a whole. The setup wizard is unchanged. Rolled-back suite: `supabase/tests/064_community_administration.sql` (16 checks). No app code changes.
+Migration **064**: community settings and `account_status` belong to the community owner, and a space's `owner_id` to the owner of the space. Roles belong to one space and don't count for the community as a whole. The setup wizard is unchanged. Rolled-back suite: `supabase/tests/064_community_administration.sql` (16 checks). Applied to staging and production 2026-12-29. No app code changes.
 
-### PTSPH-225 — Reports and audit log entries without a space 🔄 built, local only
+### PTSPH-225 — Reports and audit log entries without a space 🔄 in the databases since 2026-12-29, not merged yet
 
-Deleting a space keeps its reports and audit log entries and clears their `server_id`. Migration **063** gives these rows to the community owner. Rows of an existing space are unchanged. Rolled-back suite: `supabase/tests/063_moderation_rows_without_space.sql` (14 checks). No app code changes.
+Deleting a space keeps its reports and audit log entries and clears their `server_id`. Migration **063** gives these rows to the community owner. Rows of an existing space are unchanged. Rolled-back suite: `supabase/tests/063_moderation_rows_without_space.sql` (14 checks). Applied to staging and production 2026-12-29. No app code changes.
 
-### PTSPH-224 — Insert rule of space members 🔄 built, local only
+### PTSPH-224 — Insert rule of space members 🔄 in the databases since 2026-12-29, not merged yet
 
-Migration **062** states who may add which membership row: the owner of a space as `owner` or `member`, everybody else as `member` of a public or restricted space they aren't banned from. Other roles are given afterwards by an admin of the space. Same calls as before, so no app code changes. Rolled-back suite: `supabase/tests/062_member_insert_rule.sql` (20 checks). Suite 058 now counts only the policies of the five helpers that 058 moved.
+Migration **062** states who may add which membership row: the owner of a space as `owner` or `member`, everybody else as `member` of a public or restricted space they aren't banned from. Other roles are given afterwards by an admin of the space. Same calls as before, so no app code changes. Rolled-back suite: `supabase/tests/062_member_insert_rule.sql` (20 checks). Applied to staging and production 2026-12-29. Suite 058 now counts only the policies of the five helpers that 058 moved.
 
-### PTSPH-223 — Message retention scheduled in the database 🔄 in the databases since 2026-12-29, PR open
+### PTSPH-223 — Message retention scheduled in the database 🔄 in the databases since 2026-12-29, merged into `development` (#60)
 
 Migration **060** schedules `cleanup_expired_messages()` with `pg_cron`, nightly at 02:00 UTC, and replaces the GitHub Actions workflow `cleanup.yml` (removed). The job needs no service key outside the project. The function now also keeps every message that a forum post was made from, whatever its `expires_at`; its grants and the retention periods are unchanged. Rolled-back suite: `supabase/tests/060_message_retention_schedule.sql` (19 checks). Applied to staging 2026-12-28 and to production 2026-12-29. The scheduled job's first run on staging succeeded (2026-12-29 02:00 UTC). No app code changes.
 
@@ -79,7 +79,7 @@ Migration **058** moves `is_server_member`, `has_role_or_above`, `is_dm_member`,
 
 Migration **059** makes `get_connectable_integrations` and `get_public_user_integrations` callable by `authenticated` and `service_role` only. Possible since PTSPH-217, because every caller now runs with a session. Rolled-back suite: `supabase/tests/059_integration_rpc_grants.sql` (14 checks). No app code changes.
 
-### PTSPH-221 — New functions start without API access 🔄 in the databases since 2026-12-29, PR open
+### PTSPH-221 — New functions start without API access 🔄 in the databases since 2026-12-29, merged into `development` (#61)
 
 Migration **061** changes the default privileges for functions created by `postgres`: a new function in `public` is executable by `service_role` only, and the migration that creates it grants the roles that call it. Existing functions keep their grants. See PROJECT_ARCHITECTURE.md § "Function grants". Rolled-back suite: `supabase/tests/061_default_function_privileges.sql` (17 checks). Applied to staging 2026-12-28 and to production 2026-12-29. No app code changes.
 
