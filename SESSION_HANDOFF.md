@@ -3,14 +3,14 @@
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
 **Updated**: 2026-12-29
-**Last session focus**: release of PTSPH-218 and PTSPH-219 (2026-12-23). Before that: PTSPH-217 (2026-12-17); PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
+**Last session focus**: release #64 (2026-12-29): boards and the database changes of PTSPH-221, 223, 224, 225 and 227. Before that: PTSPH-218 and PTSPH-219 (2026-12-23); PTSPH-217 (2026-12-17); PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
 
 ---
 
 ## Start here
 
-0. **New: boards (PTSPH-226)** at `/boards`, migration 065. 065 is on staging and prod since 2026-12-29. **On any other database, apply it before deploying the app**: the community settings page writes `home_space_id`. Nobody can publish until the community owner has chosen the home space (set by the migration if there is exactly one space). See PROJECT_ARCHITECTURE.md § "Boards".
-0. **In the databases since 2026-12-29, app release still to come:** migrations 060 (PTSPH-223) and 061 (PTSPH-221), merged into `development`; 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227), merged with #62. No app code changes, except that the workflow `cleanup.yml` is gone.
+0. **Live since 2026-12-29: boards (PTSPH-226)** at `/boards`, migration 065. 065 is on staging and prod since 2026-12-29. **On any other database, apply it before deploying the app**: the community settings page writes `home_space_id`. Nobody can publish until the community owner has chosen the home space (set by the migration if there is exactly one space). See PROJECT_ARCHITECTURE.md § "Boards".
+0. **Live since 2026-12-29:** migrations 060 (PTSPH-223), 061 (PTSPH-221), 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227). No app code changes, except that the workflow `cleanup.yml` is gone.
    - **Who may do what now:** people join a space as `member`; `owner` only in a space that belongs to them. Community settings and `account_status` belong to the community owner; only a space's owner hands it over. Reports and audit log entries without a space belong to the community owner.
    - **Checks:** after a drift check and rolled-back runs, suites 058–064 pass on staging and prod, before and after the apply (190 checks). A signed-in run over staging's API passed too. Staging and prod have identical rules, functions, triggers, tables and columns.
    - **Hosted suites:** remove the `\i` lines, one run at a time per project.
