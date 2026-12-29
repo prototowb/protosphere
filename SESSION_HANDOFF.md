@@ -2,13 +2,17 @@
 
 > **Rolling document.** Replace contents each session — this is "what the next session needs to know," not a permanent log. For long-term project state, see `PROJECT_STATUS.md`.
 
-**Updated**: 2026-12-26
+**Updated**: 2026-12-29
 **Last session focus**: release of PTSPH-218 and PTSPH-219 (2026-12-23). Before that: PTSPH-217 (2026-12-17); PTSPH-216 (2026-12-16); PTSPH-213, 214 and 215 (2026-12-10).
 
 ---
 
 ## Start here
 
+0. **In the databases since 2026-12-29, app release still to come:** migrations 060 (PTSPH-223) and 061 (PTSPH-221), merged into `development`; 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227), not merged yet. No app code changes, except that the workflow `cleanup.yml` is gone.
+   - **Who may do what now:** people join a space as `member`; `owner` only in a space that belongs to them. Community settings and `account_status` belong to the community owner; only a space's owner hands it over. Reports and audit log entries without a space belong to the community owner.
+   - **Checks:** after a drift check and rolled-back runs, suites 058–064 pass on staging and prod, before and after the apply (190 checks). A signed-in run over staging's API passed too. Staging and prod have identical rules, functions, triggers, tables and columns.
+   - **Hosted suites:** remove the `\i` lines, one run at a time per project.
 1. **Live since 2026-12-23:** PTSPH-218 (migration 058, RLS helper functions in schema `private`) and PTSPH-219 (migration 059, the two integration RPCs need a session). No app code changed.
    - **New policies and functions must call the helpers schema-qualified**, e.g. `private.is_server_member(server_id, auth.uid())`. Never add `private` to the API's exposed schemas. See PROJECT_ARCHITECTURE.md § "Policy helper functions".
    - **Database:** both applied to staging and prod on 2026-12-22 (prod: `20261222185632`, `20261222185636`), after a drift check and rolled-back runs of `supabase/tests/058_…sql` (90/90) and `059_…sql` (14/14); both suites passed again after the apply.
