@@ -63,7 +63,7 @@ function makeRouter() {
   })
 }
 
-function makeCommunitySettings(registration_mode: CommunitySettings['registration_mode']): CommunitySettings {
+function makeCommunitySettings(registration_mode: CommunitySettings['registration_mode'], owner_id = 'owner1'): CommunitySettings {
   return {
     id: 'c1',
     name: 'Test Community',
@@ -74,6 +74,8 @@ function makeCommunitySettings(registration_mode: CommunitySettings['registratio
     welcome_message: '',
     registration_mode,
     setup_complete: true,
+    owner_id,
+    home_space_id: null,
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
   }
@@ -97,6 +99,7 @@ describe('CommunitySidebar — nav links', () => {
 
     expect(wrapper.html()).toContain('/channels/@me')
     expect(wrapper.text()).toContain('DMs')
+    expect(wrapper.html()).toContain('href="/boards"')
   })
 
   it('shows Approvals link when owner and registration_mode=approval', async () => {
@@ -120,6 +123,22 @@ describe('CommunitySidebar — nav links', () => {
 
     expect(wrapper.html()).toContain('/admin/approvals')
     expect(wrapper.text()).toContain('Approvals')
+  })
+
+  it('hides community administration from owners of a single space', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = makeRouter()
+
+    useAuthStore().user = { id: 'owner1', email: 'a@b.com' } as never
+    useServersStore().servers = [{ id: 's1', name: 'General', owner_id: 'owner1', sort_order: 0, visibility: 'public' }] as never
+    useCommunityStore().settings = makeCommunitySettings('approval', 'somebody-else')
+
+    const wrapper = mount(CommunitySidebar, { global: { plugins: [pinia, router] } })
+    await router.isReady()
+
+    expect(wrapper.html()).not.toContain('/admin/approvals')
+    expect(wrapper.html()).not.toContain('title="Community Settings"')
   })
 
   it('hides Approvals link when registration_mode=open', async () => {

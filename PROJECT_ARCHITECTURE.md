@@ -290,6 +290,19 @@ A new function is closed until its migration opens it. In `public` only `service
 - **SQL suites:** `pg_temp` helper functions called after `SET ROLE` need a grant too.
 - **Schema `extensions`** keeps the Postgres default (everyone).
 
+### Boards (migration 065)
+
+A board is a hand-picked collection of sources with a note on each. `boards.status` is `private`, `published` (readable signed out) or `hidden` (by a moderator).
+
+- **Home space:** `community_settings.home_space_id` names the space whose roles decide who may publish. Only the community owner changes it; while it is empty, nobody can publish.
+- **Writing:** the API writes a board's `title` and `intro` and the items. `status`, `slug`, `owner_id` and the origin change only through `publish_board`, `unpublish_board`, `hide_board`, `restore_board`, `copy_board` and `discuss_board`.
+- **A published board** has an introduction and at least three items, each with a note. A constraint trigger checks this at the end of every transaction, so replace items in one request, or add before you delete.
+- **`slug`** is given at the first publication and then kept. `new` is reserved for the page `/boards/new`.
+- **Sections** are a text on each item; they appear in the order of their first item.
+- Titles, introductions and notes are plain text: never render them as HTML. Links are `https` only.
+- **Discussion:** `discuss_board` returns the board's forum thread in its space and starts it if there is none. Members of the space only.
+- **App:** rules and texts in `src/lib/boards.ts`, permissions in `useBoardAccess`, pages `BoardsPage`, `BoardPage` and `BoardEditorPage` in `PageShell` (top navigation and one column; `AppShell` stays for conversations). New boards are created in the home space, so that they can be published later.
+
 ---
 
 ## UI Architecture

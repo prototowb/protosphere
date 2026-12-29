@@ -63,7 +63,7 @@ function onCommunityIdentityClick() {
       : spaces.value[0] ? `/channels/${spaces.value[0].id}/${spaces.value[0].id}`
       : '/'
     router.push(target)
-  } else if (isAnyOwner.value) {
+  } else if (isCommunityOwner.value) {
     router.push('/admin/community')
   }
   mobileMenuOpen.value = false
@@ -113,12 +113,6 @@ function getSpaceInitial(name: string) {
 // Community owner = the first registered user / admin who set up this community
 const isCommunityOwner = computed(() =>
   !!authStore.user?.id && communityStore.settings?.owner_id === authStore.user.id,
-)
-
-// Whether the current user owns any space OR is the community owner
-const isAnyOwner = computed(() =>
-  isCommunityOwner.value ||
-  serversStore.servers.some((s) => s.owner_id === authStore.user?.id),
 )
 
 // Owners and admins can manage spaces and access the Dashboard
@@ -240,8 +234,8 @@ function copyInviteCode() {
       <!-- Community identity -->
       <div
         class="flex flex-1 min-w-0 items-center gap-2"
-        :class="isAnyOwner ? 'cursor-pointer' : 'cursor-default'"
-        @click="isAnyOwner ? (router.push('/admin/community'), mobileMenuOpen = false) : undefined"
+        :class="isCommunityOwner ? 'cursor-pointer' : 'cursor-default'"
+        @click="isCommunityOwner ? (router.push('/admin/community'), mobileMenuOpen = false) : undefined"
       >
         <div class="flex h-7 w-7 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-accent text-[10px] font-bold text-white">
           <img v-if="community?.logo_url" :src="community.logo_url" :alt="community.name" class="h-full w-full object-cover" />
@@ -283,9 +277,22 @@ function copyInviteCode() {
         >{{ totalDmUnread > 99 ? '99+' : totalDmUnread }}</span>
       </router-link>
 
+      <!-- Boards -->
+      <router-link
+        to="/boards"
+        @click="mobileMenuOpen = false"
+        class="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm transition-colors"
+        :class="route.path.startsWith('/boards') ? 'bg-bg-hover text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'"
+      >
+        <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>Boards</span>
+      </router-link>
+
       <!-- Approvals (owners only, approval mode) -->
       <router-link
-        v-if="isAnyOwner && community?.registration_mode === 'approval'"
+        v-if="isCommunityOwner && community?.registration_mode === 'approval'"
         to="/admin/approvals"
         @click="mobileMenuOpen = false"
         class="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm transition-colors"
@@ -358,7 +365,7 @@ function copyInviteCode() {
 
       <!-- Community Settings (owners only) -->
       <router-link
-        v-if="isAnyOwner"
+        v-if="isCommunityOwner"
         to="/admin/community"
         @click="mobileMenuOpen = false"
         class="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-text-secondary hover:bg-bg-hover hover:text-text-primary transition-colors"
@@ -372,7 +379,7 @@ function copyInviteCode() {
 
       <!-- Integrations (owners only) -->
       <router-link
-        v-if="isAnyOwner"
+        v-if="isCommunityOwner"
         to="/admin/integrations"
         @click="mobileMenuOpen = false"
         class="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-text-secondary hover:bg-bg-hover hover:text-text-primary transition-colors"
@@ -392,7 +399,7 @@ function copyInviteCode() {
     <div
       class="flex h-full flex-shrink-0 items-center gap-2 border-r border-bg-tertiary px-3 transition-colors cursor-pointer hover:bg-bg-hover"
       @click="onCommunityIdentityClick"
-      :title="inDmView ? 'Back to Spaces' : (isAnyOwner ? 'Community Settings' : undefined)"
+      :title="inDmView ? 'Back to Spaces' : (isCommunityOwner ? 'Community Settings' : undefined)"
     >
       <!-- Back arrow when in DM view -->
       <svg v-if="inDmView" class="h-3.5 w-3.5 flex-shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -403,7 +410,7 @@ function copyInviteCode() {
         <span v-else>{{ getCommunityInitial(community?.name ?? 'PS') }}</span>
       </div>
       <span class="max-w-[8rem] truncate text-sm font-semibold">{{ community?.name ?? 'Community' }}</span>
-      <svg v-if="!inDmView && isAnyOwner" class="h-3 w-3 flex-shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <svg v-if="!inDmView && isCommunityOwner" class="h-3 w-3 flex-shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <polyline points="6 9 12 15 18 9"/>
       </svg>
     </div>
@@ -427,9 +434,21 @@ function copyInviteCode() {
         >{{ totalDmUnread > 99 ? '99+' : totalDmUnread }}</span>
       </router-link>
 
+      <!-- Boards -->
+      <router-link
+        to="/boards"
+        class="flex flex-shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm whitespace-nowrap transition-colors"
+        :class="route.path.startsWith('/boards') ? 'bg-bg-hover text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'"
+      >
+        <svg class="h-3.5 w-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>Boards</span>
+      </router-link>
+
       <!-- Approvals (owners only, approval mode) -->
       <router-link
-        v-if="isAnyOwner && community?.registration_mode === 'approval'"
+        v-if="isCommunityOwner && community?.registration_mode === 'approval'"
         to="/admin/approvals"
         class="flex flex-shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm whitespace-nowrap transition-colors"
         :class="route.path === '/admin/approvals' ? 'bg-bg-hover text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'"
@@ -541,7 +560,7 @@ function copyInviteCode() {
 
       <!-- Community Settings (owners only) -->
       <router-link
-        v-if="isAnyOwner"
+        v-if="isCommunityOwner"
         to="/admin/community"
         class="flex items-center justify-center rounded-md p-1.5 text-text-muted hover:bg-bg-hover hover:text-text-primary transition-colors"
         title="Community Settings"

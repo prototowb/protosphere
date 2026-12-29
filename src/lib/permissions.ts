@@ -31,6 +31,9 @@ export const Permission = {
   CHANGE_NICKNAME:    1n << 32n,  // Change own nickname in the space
   MANAGE_NICKNAMES:   1n << 33n,  // Change others' nicknames
 
+  // ── Boards ───────────────────────────────────────────────
+  PUBLISH_BOARDS:     1n << 36n,  // Publish own boards; counts in the home space only
+
   // ── Super ────────────────────────────────────────────────
   ADMINISTRATOR:      1n << 40n,  // Bypasses all permission checks
 } as const

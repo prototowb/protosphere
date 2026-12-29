@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { ReportCategory } from '@/lib/types'
+import type { Report, ReportCategory } from '@/lib/types'
 
 const props = defineProps<{
-  type: 'message' | 'user'
+  type: Report['reported_type']
   targetId: string
   serverId?: string | null
 }>()
@@ -35,7 +35,7 @@ function handleSubmit() {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60" @click.self="emit('close')">
     <div class="w-full max-w-md rounded-lg bg-bg-secondary p-6">
       <h2 class="mb-1 text-xl font-bold">
-        Report {{ props.type === 'message' ? 'Message' : 'User' }}
+        Report {{ { message: 'Message', user: 'User', board: 'Board' }[props.type] }}
       </h2>
       <p class="mb-4 text-sm text-text-muted">
         Reports are reviewed by moderators and kept confidential.
