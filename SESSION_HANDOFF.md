@@ -9,7 +9,7 @@
 
 ## Start here
 
-0. **PTSPH-228 and PTSPH-229 (2026-12-29):** migrations 066 and 067 are on staging and prod; `PROJECT_STATUS.md` has the state of the app release. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
+0. **Live since 2026-12-29: PTSPH-228 and PTSPH-229** (#65, release #66), migrations 066 and 067. On production 067 is recorded before 066; they don't depend on each other. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
 0. **Live since 2026-12-29: boards (PTSPH-226)** at `/boards`, migration 065. 065 is on staging and prod since 2026-12-29. **On any other database, apply it before deploying the app**: the community settings page writes `home_space_id`. Nobody can publish until the community owner has chosen the home space (set by the migration if there is exactly one space). See PROJECT_ARCHITECTURE.md § "Boards".
 0. **Live since 2026-12-29:** migrations 060 (PTSPH-223), 061 (PTSPH-221), 062 (PTSPH-224), 063 (PTSPH-225) and 064 (PTSPH-227). No app code changes, except that the workflow `cleanup.yml` is gone.
    - **Who may do what now:** people join a space as `member`; `owner` only in a space that belongs to them. Community settings and `account_status` belong to the community owner; only a space's owner hands it over. Reports and audit log entries without a space belong to the community owner.
