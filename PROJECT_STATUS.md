@@ -55,6 +55,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-224 — Insert rule of space members 🔄 built, local only
+
+Migration **062** states who may add which membership row: the owner of a space as `owner` or `member`, everybody else as `member` of a public or restricted space they aren't banned from. Other roles are given afterwards by an admin of the space. Same calls as before, so no app code changes. Rolled-back suite: `supabase/tests/062_member_insert_rule.sql` (20 checks). Suite 058 now counts only the policies of the five helpers that 058 moved.
+
 ### PTSPH-223 — Message retention scheduled in the database 🔄 in the databases since 2026-12-29, PR open
 
 Migration **060** schedules `cleanup_expired_messages()` with `pg_cron`, nightly at 02:00 UTC, and replaces the GitHub Actions workflow `cleanup.yml` (removed). The job needs no service key outside the project. The function now also keeps every message that a forum post was made from, whatever its `expires_at`; its grants and the retention periods are unchanged. Rolled-back suite: `supabase/tests/060_message_retention_schedule.sql` (19 checks). Applied to staging 2026-12-28 and to production 2026-12-29. The scheduled job's first run on staging succeeded (2026-12-29 02:00 UTC). No app code changes.
