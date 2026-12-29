@@ -55,6 +55,10 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-225 — Reports and audit log entries without a space 🔄 built, local only
+
+Deleting a space keeps its reports and audit log entries and clears their `server_id`. Migration **063** gives these rows to the community owner. Rows of an existing space are unchanged. Rolled-back suite: `supabase/tests/063_moderation_rows_without_space.sql` (14 checks). No app code changes.
+
 ### PTSPH-224 — Insert rule of space members 🔄 built, local only
 
 Migration **062** states who may add which membership row: the owner of a space as `owner` or `member`, everybody else as `member` of a public or restricted space they aren't banned from. Other roles are given afterwards by an admin of the space. Same calls as before, so no app code changes. Rolled-back suite: `supabase/tests/062_member_insert_rule.sql` (20 checks). Suite 058 now counts only the policies of the five helpers that 058 moved.
