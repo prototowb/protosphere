@@ -39,7 +39,7 @@ BEGIN
 END $$;
 SELECT NULL FROM (VALUES ('s', 'a001'), ('x', 'a002'), ('w', 'a003'), ('c', 'a011'), ('xc', 'a012'), ('cat', 'a021'), ('cat2', 'a022'),
   ('g', 'b001'), ('u', 'b002'), ('k', 'b003'), ('m', 'b004'), ('b', 'b005'), ('n', 'b006'), ('d', 'b007'), ('e', 'b008'), ('f', 'b009'), ('r', 'b00a'),
-  ('tm', 'c001'), ('xm', 'c002'), ('fp', 'c003'), ('fo', 'c004'), ('fc', 'c005'), ('tp', 'd001'),
+  ('tm', 'c001'), ('xm', 'c002'), ('fp', 'c003'), ('fo', 'c004'), ('fc', 'c005'), ('bd', 'c006'), ('tp', 'd001'),
   ('u1', 'e001'), ('u2', 'e002'), ('u3', 'e003'), ('u4', 'e004'), ('u5', 'e005'), ('u6', 'e006'), ('u7', 'e007'), ('u8', 'e008'), ('u9', 'e009'), ('ua', 'e00a')) AS v(k, n),
   LATERAL set_config('t.' || v.k, '00000000-0000-0000-0000-00000237' || v.n, true);
 INSERT INTO servers (id, name, description, owner_id, visibility) VALUES
@@ -68,6 +68,7 @@ BEGIN
   DELETE FROM channels WHERE server_id = s;
   DELETE FROM channel_categories WHERE server_id = s;
   DELETE FROM forum_posts WHERE space_id = s;
+  DELETE FROM boards WHERE space_id = s;
   DELETE FROM mutes WHERE server_id = s;
   DELETE FROM bans WHERE server_id = s;
   DELETE FROM members WHERE server_id = s;
@@ -85,6 +86,9 @@ BEGIN
     (current_setting('t.fp')::uuid, s, 'thread', 'by T', tid), (current_setting('t.fo')::uuid, s, 'thread', 'by O', o);
   INSERT INTO forum_comments (id, post_id, author_id, content) VALUES (current_setting('t.fc')::uuid, current_setting('t.fo')::uuid, tid, 'by T');
   INSERT INTO polls (id, channel_id, question, created_by) VALUES (current_setting('t.tp')::uuid, c, 'tp', tid);
+  INSERT INTO boards (id, space_id, owner_id, title, intro) VALUES (current_setting('t.bd')::uuid, s, o, 'board', 'intro');
+  INSERT INTO board_items (board_id, url, title, note, position) SELECT current_setting('t.bd')::uuid, 'https://example.org/' || n, 'x', 'why', n FROM generate_series(0, 1) n;
+  UPDATE boards SET status = 'published', slug = 'fixture-074', published_at = now() WHERE id = current_setting('t.bd')::uuid;
 END $$;
 -- muted: a mute as postgres. by_whom is a letter, until an interval from now.
 CREATE FUNCTION pg_temp.muted(who text, until interval DEFAULT NULL) RETURNS void LANGUAGE sql AS $$
@@ -98,7 +102,7 @@ $$;
 CREATE FUNCTION pg_temp.fill(stmt text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE k text;
 BEGIN
-  FOREACH k IN ARRAY ARRAY['s', 'x', 'w', 'c', 'xc', 'cat', 'cat2', 'g', 'u', 'k', 'm', 'b', 'n', 'd', 'e', 'f', 'r', 'tm', 'xm', 'fp', 'fo', 'fc', 'tp',
+  FOREACH k IN ARRAY ARRAY['s', 'x', 'w', 'c', 'xc', 'cat', 'cat2', 'g', 'u', 'k', 'm', 'b', 'n', 'd', 'e', 'f', 'r', 'tm', 'xm', 'fp', 'fo', 'fc', 'bd', 'tp',
     'u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8', 'u9', 'ua', 'o', 'a', 't'] LOOP
     stmt := replace(stmt, '{' || k || '}', quote_literal(current_setting('t.' || k)));
   END LOOP;
@@ -203,11 +207,16 @@ BEGIN
   PERFORM pg_temp.step(state || ': writes a comment', 't', $q$INSERT INTO forum_comments (post_id, author_id, content) VALUES ({fo}, {t}, 'new') RETURNING *$q$, want);
   PERFORM pg_temp.step(state || ': changes a comment', 't', $q$UPDATE forum_comments SET content = 'changed', edited_at = now() WHERE id = {fc} RETURNING *$q$, want_update);
   PERFORM pg_temp.step(state || ': makes a poll', 't', $q$INSERT INTO polls (channel_id, question, created_by) VALUES ({c}, 'new', {t}) RETURNING *$q$, want);
+  PERFORM pg_temp.step(state || ': adds an answer to their poll', 't', $q$INSERT INTO poll_options (poll_id, text, position) VALUES ({tp}, 'new', 0) RETURNING *$q$, want);
+  PERFORM pg_temp.step(state || ': starts the discussion of a board', 't', $q$SELECT public.discuss_board({bd}, 'words')$q$, want);
 END $$;
 SELECT pg_temp.cast_as('member'); SELECT pg_temp.writes('not muted', '1', '1');
 SELECT pg_temp.cast_as('member'); SELECT pg_temp.muted('t'); SELECT pg_temp.writes('muted', '42501', '42501');
+SELECT pg_temp.step('somebody else starts the discussion of the board', 'a', $q$SELECT public.discuss_board({bd}, 'words')$q$, '1');
+SELECT pg_temp.step('muted: opens that discussion', 't', $q$SELECT public.discuss_board({bd}, 'words')$q$, '1');
+SELECT pg_temp.holds('and nothing of theirs is in it', '(SELECT count(*) = 1 AND bool_and(p.created_by = {a}) FROM forum_posts p JOIN boards b ON b.discussion_id = p.id WHERE b.id = {bd})');
 SELECT pg_temp.step('muted: still reads', 't', 'SELECT * FROM messages WHERE channel_id = {c}', '1');
-SELECT pg_temp.step('muted: still reads the forum', 't', 'SELECT * FROM forum_posts WHERE space_id = {s}', '2');
+SELECT pg_temp.step('muted: still reads the forum', 't', 'SELECT * FROM forum_posts WHERE space_id = {s}', '3');
 SELECT pg_temp.step('muted: still votes', 't', 'INSERT INTO forum_post_votes (post_id, user_id, value) VALUES ({fo}, {t}, 1)', '1');
 SELECT pg_temp.holds('and the vote counts', '(SELECT vote_score = 1 FROM forum_posts WHERE id = {fo})');
 SELECT pg_temp.step('muted: deletes their comment', 't', 'UPDATE forum_comments SET is_deleted = true WHERE id = {fc}', '1');
@@ -326,6 +335,10 @@ SELECT pg_temp.account('no details at all: the address', 'u8', 't074.only.mail@e
 SELECT pg_temp.account('a name chosen in the form', 'u9', 't074secret3@example.test', '{"username": "t074_chosen"}', 't074_chosen', 't074_chosen');
 SELECT pg_temp.account('a chosen name that is taken', 'ua', 't074secret4@example.test', '{"username": "t074_chosen"}', '23505');
 SELECT pg_temp.account('a chosen name that isn''t allowed', 'ua', 't074secret4@example.test', '{"username": "no spaces"}', '23514');
+
+-- Whatever writes into these tables for a person has to ask about the mute.
+SELECT pg_temp.holds('no other function writes messages, posts, comments or polls', $q$(SELECT array_agg(p.proname::text ORDER BY p.proname) = ARRAY['discuss_board'] FROM pg_proc p
+  WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~* 'insert\s+into\s+(public\.)?(messages|forum_posts|forum_comments|polls|poll_options)\M')$q$);
 
 -- ── The helpers ─────────────────────────────────────────────────────────────
 SELECT pg_temp.holds('anon calls none of the helpers', $q$NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'private'::regnamespace

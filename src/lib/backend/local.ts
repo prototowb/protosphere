@@ -1854,6 +1854,7 @@ export function createLocalBackend(): Backend {
         const posts = readJson<ForumPost[]>('protosphere_forum_posts', [])
         const existing = posts.find((p) => p.id === board.discussion_id && !p.is_deleted)
         if (existing) return existing.id
+        refuseMuted(board.space_id, currentUserId())
         const now = new Date().toISOString()
         const post: ForumPost = {
           id: crypto.randomUUID(), space_id: board.space_id, source_message_id: null, type: 'thread', title: board.title, body,

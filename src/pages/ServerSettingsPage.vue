@@ -403,7 +403,7 @@ function getServerInitial(n: string) {
             <span class="text-sm text-text-secondary">Auto-assign to new members</span>
           </label>
           <p v-if="editRoleDefault && editRoleAdds.length > 0" class="-mt-2 mb-4 text-xs text-orange-400">
-            Everybody who joins from now on can do this: {{ editRoleAdds.join(', ') }}.
+            Everybody who joins from now on can do this: {{ editRoleAdds.join(', ') }}. Moderators can't kick or mute people with such a role, only admins can.
           </p>
 
           <!-- Permission checkboxes -->

@@ -154,6 +154,46 @@ CREATE POLICY "polls_not_muted" ON polls
     SELECT 1 FROM channels c WHERE c.id = polls.channel_id AND private.is_muted(c.server_id, auth.uid())
   ));
 
+DROP POLICY IF EXISTS "poll_options_not_muted" ON poll_options;
+CREATE POLICY "poll_options_not_muted" ON poll_options
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (NOT EXISTS (
+    SELECT 1 FROM polls p JOIN channels c ON c.id = p.channel_id
+    WHERE p.id = poll_options.poll_id AND private.is_muted(c.server_id, auth.uid())
+  ));
+
+-- As in 065, plus the mute: a function that writes for somebody has to ask
+-- itself, the policies don't apply to it. Opening a discussion that is there
+-- already writes nothing.
+CREATE OR REPLACE FUNCTION public.discuss_board(p_board_id UUID, p_body TEXT DEFAULT NULL)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE v boards; v_post UUID;
+BEGIN
+  SELECT * INTO v FROM boards WHERE id = p_board_id AND status = 'published' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'board not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF NOT private.is_server_member(v.space_id, auth.uid()) THEN
+    RAISE EXCEPTION 'join the space to discuss its boards' USING ERRCODE = '42501';
+  END IF;
+  SELECT id INTO v_post FROM forum_posts WHERE id = v.discussion_id AND NOT is_deleted;
+  IF v_post IS NULL THEN
+    IF private.is_muted(v.space_id, auth.uid()) THEN
+      RAISE EXCEPTION 'you are muted in this space' USING ERRCODE = '42501';
+    END IF;
+    INSERT INTO forum_posts (space_id, type, title, body, created_by)
+    VALUES (v.space_id, 'thread', v.title, left(p_body, 4000), auth.uid())
+    RETURNING id INTO v_post;
+    UPDATE boards SET discussion_id = v_post WHERE id = p_board_id;
+  END IF;
+  RETURN v_post;
+END;
+$$;
+
 -- ── Bans ────────────────────────────────────────────────────────────────────
 -- "Ban Members" is bit 25 and "Manage Bans" bit 27: 167772160 is either.
 DROP POLICY IF EXISTS "bans_delete" ON bans;
