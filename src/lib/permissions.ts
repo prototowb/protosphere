@@ -252,11 +252,11 @@ export function canActOnMember(
 }
 
 /**
- * Whether somebody who may kick can remove this member: admins as in
+ * Whether somebody who may kick or mute can do it to this member: admins as in
  * canActOnMember, everybody else plain members only. The database (migration
- * 071) also protects members whose custom roles give them more.
+ * 074) also protects members whose custom roles give them more.
  */
-export function canKickMember(
+export function canSanctionMember(
   ownerId: string | undefined,
   actor: { user_id: string; role: string } | undefined,
   target: { user_id: string; role: string },

@@ -45,15 +45,5 @@ export function usePermissions(
     return hasPermission(resolvedPermissions.value, permission)
   }
 
-  /**
-   * Like check(), but from custom roles only: some database rules (muting,
-   * categories) don't count the base role.
-   */
-  function checkRoles(permission: PermissionBits): boolean {
-    const uid = authStore.user?.id
-    if (!uid || !serverId.value) return false
-    return hasPermission(resolveEffectivePermissions(rolesStore.getUserRoles(serverId.value, uid)), permission)
-  }
-
-  return { can, check, checkRoles, resolvedPermissions }
+  return { can, check, resolvedPermissions }
 }

@@ -10,12 +10,13 @@ import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 
-const { mockLogin, mockLoginWithOAuth } = vi.hoisted(() => ({
+const { mockLogin, mockLoginWithOAuth, mockMethods } = vi.hoisted(() => ({
+  mockMethods: vi.fn(async () => ({ github: true, google: true, emailSignUp: false })),
   mockLogin: vi.fn(),
   mockLoginWithOAuth: vi.fn(),
 }))
 
-vi.mock('@/lib/backend', () => ({ isLocalMode: false, backend: {} }))
+vi.mock('@/lib/backend', () => ({ isLocalMode: false, backend: { auth: { signInMethods: mockMethods } } }))
 vi.mock('@/composables/useAuth', () => ({
   useAuth: () => ({ login: mockLogin, loginWithOAuth: mockLoginWithOAuth, resetPassword: vi.fn() }),
 }))
@@ -32,6 +33,7 @@ function makeRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/login', name: 'login', component: LoginPage },
+      { path: '/register', name: 'register', component: { render: () => null } },
       { path: '/channels/@me', name: 'dms', component: { render: () => null } },
       { path: '/spaces/:serverId/:channelId', name: 'server-channel', component: { render: () => null } },
       { path: '/oauth/consent', name: 'oauth-consent', component: { render: () => null } },
@@ -76,6 +78,21 @@ describe('return after sign-in', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
   }
+
+  describe('ways to sign in', () => {
+    it('shows only the providers that are switched on', async () => {
+      expect((await mountLogin('')).wrapper.text()).toContain('Continue with Google')
+      mockMethods.mockResolvedValueOnce({ github: true, google: false, emailSignUp: false })
+      const { wrapper } = await mountLogin('')
+      expect(wrapper.text()).toContain('Continue with GitHub')
+      expect(wrapper.text()).not.toContain('Continue with Google')
+    })
+
+    it('keeps the target on the way to the sign-up page', async () => {
+      const { wrapper } = await mountLogin('?redirect=%2Finvite%2Fabc')
+      expect(wrapper.find('a[href^="/register"]').attributes('href')).toBe('/register?redirect=/invite/abc')
+    })
+  })
 
   describe('password sign-in', () => {
     it('goes to an in-app redirect', async () => {

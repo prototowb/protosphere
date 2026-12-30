@@ -68,6 +68,7 @@ export function memberContextItems(
     onKick?: () => void
     onBan?: () => void
     onMute?: () => void
+    onUnmute?: () => void
     onReport?: () => void
   },
 ): ContextMenuItem[] {
@@ -93,8 +94,9 @@ export function memberContextItems(
     if (member.role !== 'member') items.push({ label: 'Set to Member', action: () => opts.onChangeRole!('member') })
   }
 
-  if (!opts.isMe && (opts.onMute || opts.onKick || opts.onBan)) {
+  if (!opts.isMe && (opts.onMute || opts.onUnmute || opts.onKick || opts.onBan)) {
     items.push(sep)
+    if (opts.onUnmute) items.push({ label: 'Unmute', action: opts.onUnmute })
     if (opts.onMute) items.push({ label: 'Mute', action: opts.onMute })
     if (opts.onKick) items.push({ label: 'Kick', danger: true, action: opts.onKick })
     if (opts.onBan) items.push({ label: 'Ban', danger: true, action: opts.onBan })
@@ -175,9 +177,9 @@ export function serverHeaderContextItems(opts: {
 
   if (opts.canManageChannels) {
     if (opts.onCreateChannel) items.push({ label: 'Create Channel', action: opts.onCreateChannel })
-    if (opts.onCreateCategory) items.push({ label: 'Create Category', action: opts.onCreateCategory })
-    if (opts.onServerSettings) items.push({ label: 'Space Settings', action: opts.onServerSettings })
   }
+  if (opts.onCreateCategory) items.push({ label: 'Create Category', action: opts.onCreateCategory })
+  if (opts.onServerSettings) items.push({ label: 'Space Settings', action: opts.onServerSettings })
 
   if (opts.onMarkAllRead) {
     items.push(sep)

@@ -98,8 +98,10 @@ onMounted(() => {
 })
 
 watch(() => props.modelValue, (newVal) => {
-  // Only clear — handles the "after send" case; never overwrite user input
-  if (newVal === '' && extractText() !== '') clearEditor()
+  // Clear after sending, and put back what could not be sent; never overwrite user input
+  const shown = extractText()
+  if (newVal === '' && shown !== '') clearEditor()
+  else if (newVal !== '' && shown === '' && editorEl.value) editorEl.value.textContent = newVal
 })
 
 // ── DOM change → parent ───────────────────────────────────────────────────────
