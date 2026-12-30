@@ -1,0 +1,1 @@
+import{d as t}from"./pinia-BW0c_9xv.js";import{p as e}from"./runtime-core.esm-bundler-CZNbF97Y.js";const m=t("servers",()=>{const r=e([]),s=e(null),o=e({});return{servers:r,activeServerId:s,myRoles:o}});export{m as u};
