@@ -259,10 +259,10 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 | Table | SELECT | INSERT | UPDATE | DELETE |
 |-------|--------|--------|--------|--------|
 | `profiles` | Accounts; signed out only id, username, display name and picture | Via auth trigger | Own profile only | — |
-| `messages` | Space members | Non-banned members (own author_id) | Own messages | Own or mod+ |
+| `messages` | Space members | Non-banned members (own author_id) | Text: own; pin: mod+ or Manage Messages (see 073) | Own, mod+ or Manage Messages |
 | `members` | Space members | Public spaces directly, others through `join_space(code)` | Role and nickname (admin+, see 070) | Leave, or kick (see 071) |
 | `servers` | Public or members | Authenticated | Owner only | Owner only |
-| `channels` | Space members | Admin+ | Admin+ | Admin+ |
+| `channels` | Space members | Admin+ or Manage Channels (see 073) | Same | Same |
 | `reactions` | Space members | Members (own) | — | Own only |
 | `bans` | Space members | Admin+ or Ban Members (see 070) | — | Admin+ |
 
@@ -310,7 +310,7 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Kicking** (`private.can_kick`): admins as described for 070. Moderators and roles with Kick Members remove plain members: base role member, and no role that gives them more than every member has.
 - **Memberships:** `authenticated` may update only `role` and `nickname`. Only the owner gives the base role `owner`. **A new column of `members` that the app changes needs its own `GRANT`.**
 - **In the app:** `canKickMember`, `grantablePermissions` and `canChangeRole` in `src/lib/permissions.ts` follow these rules. Moderators and above keep the buttons of their base role next to custom roles. Muting and categories count custom roles only (`checkRoles` in `usePermissions`), as in the database.
-- **A refused delete is no error for the API**, it just finds no row. `members.kick`, `roles.delete` and `roles.removeRole` therefore count the rows and fail if there are none.
+- **A refused delete is no error for the API**, it just finds no row. `members.kick`, `roles.delete`, `roles.removeRole`, `messages.delete`, `channels.delete`, `polls.delete` and `events.delete` therefore count the rows and fail if there are none.
 
 ### Giving roles, polls and events (migration 072)
 
@@ -318,7 +318,16 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Base role:** changing it needs the base role admin or above; Manage Roles isn't enough. The app offers it accordingly.
 - **Polls:** members make them, the author adds the answers. The author, moderators and roles with Manage Messages close them, for good. Votes need an open poll and an answer of that poll.
 - **Events:** made by moderators and roles with Manage Messages; a channel has to belong to the same space. Members reply for themselves.
+- **Deleting** (073): the author, while a member of the space, and those who moderate. Answers, votes and replies go too.
 - **Columns:** `authenticated` may insert only what the app sends and update only `polls.closed_at`; votes and replies are upserts and keep table-wide `UPDATE`. **A new column of `polls`, `poll_options` or `events` that the app writes needs its own `GRANT`.**
+
+### Messages and channels (migration 073)
+
+- **Either is enough:** the base role or a role of the space. `private.can_moderate` is the base role moderator or Manage Messages, `private.can_manage_channels` the base role admin or Manage Channels. **Use these two in new rules** instead of asking for only one of them.
+- **Messages:** only the author changes the text (trigger `guard_message_text`); those who moderate pin, delete and make forum posts of messages. `authenticated` updates only `content`, `edited_at`, `is_pinned`, `expires_at` and `forum_post_id`, so a message stays in its channel, with its author and date.
+- **Channels:** `authenticated` updates only `name`, `description`, `slowmode_seconds`, `position` and `category_id`, so a channel stays in its space.
+- **A new column of `messages` or `channels` that the app changes needs its own `GRANT`.**
+- Muting, categories, automod rules, the audit log and handing out roles still need a role of the space, whatever the base role.
 
 ### Profiles without an account (migration 069)
 
