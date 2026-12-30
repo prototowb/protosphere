@@ -9,7 +9,7 @@
 
 ## Start here
 
-0. **PTSPH-234**, migration 071 (on staging and production since 2026-12-30), see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Roles and kicking". On any other database, apply 071 before deploying the app. The app has no screen yet for giving custom roles to people; `useRoles().assignRole` has no caller.
+0. **Live since 2026-12-30: PTSPH-234** (#71, release #72), migration 071, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Roles and kicking". On any other database, apply 071 before deploying the app. The app has no screen yet for giving custom roles to people; `useRoles().assignRole` has no caller.
 0. **Live since 2026-12-30: PTSPH-233** (#69, release #70), migration 070, see PROJECT_STATUS.md. A ban ends the membership through a trigger, so the app only adds the ban. On any other database, apply 070 before deploying the app.
 0. **Live since 2026-12-29: PTSPH-230, 231 and 232** (#67, release #68), migrations 068 and 069, see PROJECT_STATUS.md. **A new column of `profiles` is closed to signed-out visitors unless its migration grants it to `anon`.** People join a space with `join_space(code)`, or directly if it is public. On any other database, apply 068 right before deploying the app.
 0. **Live since 2026-12-29: PTSPH-228 and PTSPH-229** (#65, release #66), migrations 066 and 067. On production 067 is recorded before 066; they don't depend on each other. **A new column of `forum_posts` or `forum_comments` that the app writes needs its own `GRANT`** (see PROJECT_ARCHITECTURE.md § "Forum write rules"). The `065` suite covers 067 too and needs it.
