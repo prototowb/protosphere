@@ -196,7 +196,7 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 |------|--------------------|
 | Owner | ADMINISTRATOR (system role, cannot be deleted) |
 | Admin | All except ADMINISTRATOR |
-| Moderator | MANAGE_MESSAGES, KICK_MEMBERS, BAN_MEMBERS, MUTE_MEMBERS, MANAGE_BANS + messaging |
+| Moderator | VIEW_AUDIT_LOG, MANAGE_MESSAGES, KICK_MEMBERS, MUTE_MEMBERS + messaging |
 | Member | SEND_MESSAGES, ATTACH_FILES, EMBED_LINKS, ADD_REACTIONS, CHANGE_NICKNAME + VIEW_CHANNEL |
 
 ---
@@ -260,11 +260,11 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 |-------|--------|--------|--------|--------|
 | `profiles` | Accounts; signed out only id, username, display name and picture | Via auth trigger | Own profile only | — |
 | `messages` | Space members | Non-banned members (own author_id) | Own messages | Own or mod+ |
-| `members` | Space members | Public spaces directly, others through `join_space(code)` | Role changes (admin+) | Leave or admin+ |
+| `members` | Space members | Public spaces directly, others through `join_space(code)` | Role changes (admin+, see 070) | Leave, or admin+ (see 070) |
 | `servers` | Public or members | Authenticated | Owner only | Owner only |
 | `channels` | Space members | Admin+ | Admin+ | Admin+ |
 | `reactions` | Space members | Members (own) | — | Own only |
-| `bans` | Mod+ | Mod+ | — | Admin+ |
+| `bans` | Space members | Admin+ or Ban Members (see 070) | — | Admin+ |
 
 ### Policy Summary (v2 — M11/M15)
 
@@ -296,6 +296,12 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Roles count for members only** and end with the membership: a trigger on `members` removes them. Somebody who comes back starts without roles.
 - **Invite codes** are created by the database (`space_invite_codes`) and readable by the members of the space. `get_space_by_invite(code)` shows the space before joining, `join_space(code)` adds the signed-in user, `regenerate_space_invite(space)` needs ownership or Manage Space. Without a code, people join public spaces only.
 - **The community's owner:** the first account becomes owner while `setup_complete` is false. After that a missing owner is set by hand as `postgres`: `UPDATE community_settings SET owner_id = '<id>';`.
+
+### Banning, removing and changing members (migration 070)
+
+- **Who may ban:** the space's owner, admins, and roles with Ban Members (`private.can_ban`).
+- **Whom:** nobody can act on themselves or on the space's owner, and people who may ban are for the owner only (`private.can_act_on_member`). The same holds for removing a member and changing a member's role, which need an admin. The app hides the buttons with `canActOnMember` (`src/lib/permissions.ts`).
+- **A ban ends the membership**, and with it the roles: a trigger on `bans`. The app only adds the ban.
 
 ### Profiles without an account (migration 069)
 

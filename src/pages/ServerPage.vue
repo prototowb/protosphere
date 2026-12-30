@@ -52,7 +52,7 @@ import { useMutes } from '@/composables/useMutes'
 import { useMutesStore } from '@/stores/mutes'
 import { usePolls } from '@/composables/usePolls'
 import { useEvents } from '@/composables/useEvents'
-import { Permission } from '@/lib/permissions'
+import { canActOnMember, Permission } from '@/lib/permissions'
 import { checkAutomod } from '@/lib/automod'
 import { expandShortcodes } from '@/lib/emojiNames'
 import { backend, isLocalMode } from '@/lib/backend'
@@ -858,8 +858,8 @@ function copyInviteCode() {
 }
 
 // ── Member context menu ───────────────────────────────────
-function canChangeRole(target: Member & { profile: Profile }) {
-  return check(Permission.MANAGE_ROLES) && target.user_id !== authStore.user?.id
+function canActOn(target: Member) {
+  return canActOnMember(currentServer.value?.owner_id, authStore.user?.id, target)
 }
 
 async function handleRoleChange(userId: string, role: MemberRole) {
@@ -896,7 +896,12 @@ function handleBan(userId: string) {
     inputPlaceholder: 'Reason for ban (optional)',
     onConfirm: async (reason: string) => {
       confirmDialog.value = null
-      await banMember(serverId.value, userId, reason || undefined)
+      try {
+        await banMember(serverId.value, userId, reason || undefined)
+      } catch {
+        toastStore.show('Could not ban this member', 'error')
+        return
+      }
       await fetchMembers(serverId.value)
       selectedMember.value = null
       toastStore.show('Member banned', 'success')
@@ -1086,6 +1091,7 @@ function onMessageContext(event: MouseEvent, msg: Message & { profile: Profile }
 
 function onMemberContext(event: MouseEvent, member: Member & { profile: Profile }) {
   const isMe = member.user_id === authStore.user?.id
+  const canAct = canActOn(member)
   contextMenuStore.show(event, memberContextItems(member, {
     isMe,
     canManageRoles: check(Permission.MANAGE_ROLES),
@@ -1109,9 +1115,9 @@ function onMemberContext(event: MouseEvent, member: Member & { profile: Profile 
         },
       }
     } : undefined,
-    onChangeRole: (role: MemberRole) => handleRoleChange(member.user_id, role),
-    onKick: check(Permission.KICK_MEMBERS) ? () => handleKick(member.user_id) : undefined,
-    onBan: check(Permission.BAN_MEMBERS) ? () => handleBan(member.user_id) : undefined,
+    onChangeRole: canAct ? (role: MemberRole) => handleRoleChange(member.user_id, role) : undefined,
+    onKick: canAct && check(Permission.KICK_MEMBERS) ? () => handleKick(member.user_id) : undefined,
+    onBan: canAct && check(Permission.BAN_MEMBERS) ? () => handleBan(member.user_id) : undefined,
     onMute: check(Permission.MUTE_MEMBERS) && !isMe ? () => handleMute(member.user_id) : undefined,
     onReport: !isMe ? () => handleReport('user', member.user_id) : undefined,
   }))
@@ -1662,9 +1668,9 @@ function onServerHeaderContext(event: MouseEvent) {
     :member="selectedMember"
     :status="getEffectiveStatus(selectedMember)"
     :is-self="selectedMember.user_id === authStore.user?.id"
-    :can-change-role="canChangeRole(selectedMember)"
-    :can-kick="canKick"
-    :can-ban="canBan"
+    :can-change-role="check(Permission.MANAGE_ROLES) && canActOn(selectedMember)"
+    :can-kick="canKick && canActOn(selectedMember)"
+    :can-ban="canBan && canActOn(selectedMember)"
     :is-owner="isOwner"
     @close="selectedMember = null"
     @send-message="async () => { const gid = await openDM(selectedMember!.user_id); selectedMember = null; router.push(`/channels/@me/${gid}`) }"
