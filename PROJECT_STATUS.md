@@ -16,10 +16,10 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 ```
 
 **Latest deploy state (2026-12-30)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `21a35974`, built from `57085f2c` (release #76): extra roles for messages and channels, deleting polls and events (PTSPH-236). staging-chat.protocode.xyz serves `dist-development` `89d15f25`, built from `1cb6613d`, the same code.
+- **Live:** release #80: new accounts join the home space (PTSPH-238). staging-chat.protocode.xyz serves the same code. Each commit on `dist-main` and `dist-development` names the commit it was built from.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
-- **Live check 2026-12-30** (bundle `index-DsOsHlRs.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, bans, kicking, giving roles, the role editor, what extra roles may do with messages and channels, polls, events, boards and forum comments were checked on staging.
-- Migrations 050–073 are applied to both Supabase projects (060–070: production 2026-12-29, 071–073: 2026-12-30). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
+- **Live check 2026-12-30:** signing up offers GitHub only and leads to GitHub; the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, bans, kicking, giving roles, the role editor, what extra roles may do with messages, channels and categories, muting, lifting bans, joining with the roles for new members, polls, events, boards and forum comments were checked on staging.
+- Migrations 050–075 are applied to both Supabase projects (060–070: production 2026-12-29, 071–075: 2026-12-30). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -55,11 +55,20 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-237 — Muting, categories, roles for new members, lifting bans; signing up
+### PTSPH-238 — New accounts join the home space ✅ deployed 2026-12-30 (#79, #80)
+
+Migration **075**: somebody who creates an account becomes a member of the community's home space, with its roles for new members, if the space is public and registration is open. The app opens it after the welcome tour; before, somebody without an invite link ended on an empty page. The community settings say so next to the home space.
+
+- **Database:** on staging and production since 2026-12-30 (`20261230134020`, `20261230134405`), after a drift check and rolled-back runs of all suites.
+- **Suite** `075_join_home_space.sql`: 11 checks.
+- **On any other database**, 075 can be applied before or after deploying the app.
+
+### PTSPH-237 — Muting, categories, roles for new members, lifting bans; signing up ✅ deployed 2026-12-30 (#77, #78)
 
 Migration **074**: the base roles moderator and admin mute, like roles with "Mute Members", and a mute holds in the database for messages, forum posts, comments and polls. "Manage Categories", "Auto-assign to new members" and "Manage Bans" do what they say. A new account no longer fails when its name is taken or too long, and its username comes from the provider instead of the email address.
 
 - **App:** Mute and Unmute in the member window and the menu; a refused message is kept in the input and the reason shown; the role editor says what everybody who joins will be able to do; Unban only for people who may; "Server Settings" also for people who can change only roles or bans. `/register` and `/login` show only the ways that work on the instance, and the sign-up page leads back to an invite.
+- **Database:** on staging and production since 2026-12-30 (`20261230094326`, `20261230094707`), after a drift check and rolled-back runs of all suites.
 - **Suite** `074_muting_categories_default_roles_sign_up.sql`: 171 checks. `058` needs 074 now. The older app works with it.
 - **On any other database**, apply 074 before deploying the app. An instance with its own SMTP server sets `VITE_EMAIL_SIGN_UP=true` to keep the sign-up form with email and password.
 
