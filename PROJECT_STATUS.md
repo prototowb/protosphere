@@ -16,9 +16,9 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 ```
 
 **Latest deploy state (2026-12-30)**:
-- **Live:** chat.protocode.xyz serves `dist-main` `fea2d6e9`, built from `4a4966cb` (release #72): roles, kicking and the buttons of moderators (PTSPH-234). staging-chat.protocode.xyz serves `dist-development` `190efccd`, built from `3d149f20`, the same code.
+- **Live:** chat.protocode.xyz serves `dist-main` `2b1fbfd6`, built from `366d430b` (release #74): giving roles to members, rules for polls and events (PTSPH-235). staging-chat.protocode.xyz serves `dist-development` `b6fca42f`, built from `925885d4`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
-- **Live check 2026-12-30** (bundle `index-Cn_W5oGm.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, bans, kicking, the role editor, boards and forum comments were checked on staging.
+- **Live check 2026-12-30** (bundle `index-CJY-xfnv.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, bans, kicking, giving roles, the role editor, polls, events, boards and forum comments were checked on staging.
 - Migrations 050–072 are applied to both Supabase projects (060–070: production 2026-12-29, 071 and 072: 2026-12-30). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
@@ -55,7 +55,7 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
-### PTSPH-235 — Giving roles to members; rules for polls and events
+### PTSPH-235 — Giving roles to members; rules for polls and events ✅ deployed 2026-12-30 (#73, #74)
 
 The member window shows a person's extra roles, and people who may hand them out give and take them there. Until now custom roles, "Publish Boards" included, could only be given through the API. Migration **072**: writing polls, votes, events and replies needs membership, as reading does; moderators close polls of others, and a closed poll stays closed; roles go to members of their space only. The app says so when a vote, a poll, an event or a reply can't be saved.
 
