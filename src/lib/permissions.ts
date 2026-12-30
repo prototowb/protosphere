@@ -91,6 +91,67 @@ export const PermissionPresets = {
   MEMBER: MEMBER_PERMISSIONS,
 } as const
 
+// ── Names ────────────────────────────────────────────────────────────────────
+
+export const PERMISSION_GROUPS: { label: string; perms: { key: PermissionKey; label: string }[] }[] = [
+  {
+    label: 'Space Management',
+    perms: [
+      { key: 'MANAGE_SPACE', label: 'Manage Space' },
+      { key: 'MANAGE_ROLES', label: 'Manage Roles' },
+      { key: 'MANAGE_INVITES', label: 'Manage Invites' },
+      { key: 'VIEW_AUDIT_LOG', label: 'View Audit Log' },
+    ],
+  },
+  {
+    label: 'Channels',
+    perms: [
+      { key: 'VIEW_CHANNEL', label: 'View Channels' },
+      { key: 'MANAGE_CHANNELS', label: 'Manage Channels' },
+      { key: 'MANAGE_CATEGORIES', label: 'Manage Categories' },
+    ],
+  },
+  {
+    label: 'Messages',
+    perms: [
+      { key: 'SEND_MESSAGES', label: 'Send Messages' },
+      { key: 'ATTACH_FILES', label: 'Attach Files' },
+      { key: 'EMBED_LINKS', label: 'Embed Links' },
+      { key: 'MENTION_EVERYONE', label: 'Mention Everyone' },
+      { key: 'MANAGE_MESSAGES', label: 'Manage Messages' },
+      { key: 'ADD_REACTIONS', label: 'Add Reactions' },
+    ],
+  },
+  {
+    label: 'Moderation',
+    perms: [
+      { key: 'KICK_MEMBERS', label: 'Kick Members' },
+      { key: 'BAN_MEMBERS', label: 'Ban Members' },
+      { key: 'MUTE_MEMBERS', label: 'Mute Members' },
+      { key: 'MANAGE_BANS', label: 'Manage Bans' },
+    ],
+  },
+  {
+    label: 'Profile',
+    perms: [
+      { key: 'CHANGE_NICKNAME', label: 'Change Nickname' },
+      { key: 'MANAGE_NICKNAMES', label: 'Manage Nicknames' },
+    ],
+  },
+  {
+    label: 'Boards',
+    perms: [
+      { key: 'PUBLISH_BOARDS', label: 'Publish Boards (home space only)' },
+    ],
+  },
+  {
+    label: 'Advanced',
+    perms: [
+      { key: 'ADMINISTRATOR', label: 'Administrator (bypasses all checks)' },
+    ],
+  },
+]
+
 // ── Core helpers ─────────────────────────────────────────────────────────────
 
 /** Returns true if `resolved` includes `permission`. ADMINISTRATOR bypasses all checks. */
@@ -177,15 +238,17 @@ export function legacyRoleToPermissions(role: string): PermissionBits {
 /**
  * Whether somebody may remove or ban a member or change their role: never
  * themselves or the space's owner, and people who may ban are for the owner
- * only. The database has the last word (migration 070), also about custom roles.
+ * only. The database has the last word (migration 070), also about custom roles
+ * that weren't passed in `targetRoles`.
  */
 export function canActOnMember(
   ownerId: string | undefined,
   actorId: string | undefined,
   target: { user_id: string; role: string },
+  targetRoles: { permissions: string }[] = [],
 ): boolean {
   if (!ownerId || target.user_id === actorId || target.user_id === ownerId) return false
-  return actorId === ownerId || !hasPermission(legacyRoleToPermissions(target.role), Permission.BAN_MEMBERS)
+  return actorId === ownerId || !hasPermission(resolveEffectivePermissions(targetRoles, target.role), Permission.BAN_MEMBERS)
 }
 
 /**
@@ -213,6 +276,19 @@ export function grantablePermissions(userRoles: { permissions: string }[], isOwn
   return held | MEMBER_PERMISSIONS
 }
 
+/** Whether somebody may give a role to a member or take it away, as far as the role is concerned. */
+export function canGiveRole(grantable: PermissionBits, role: { permissions: string }): boolean {
+  if (grantable === 0n) return false
+  return hasPermission(grantable, Permission.ADMINISTRATOR) || (deserializePermissions(role.permissions) & ~grantable) === 0n
+}
+
+/** What a role adds to what every member has, as the names of its permissions. */
+export function addedPermissionLabels(role: { permissions: string }): string[] {
+  const bits = deserializePermissions(role.permissions)
+  const added = (bits & Permission.ADMINISTRATOR) !== 0n ? Permission.ADMINISTRATOR : bits & ~MEMBER_PERMISSIONS
+  return PERMISSION_GROUPS.flatMap((g) => g.perms).filter((p) => (added & Permission[p.key]) !== 0n).map((p) => p.label)
+}
+
 /**
  * Whether somebody may change or delete a role: only with permissions they can
  * hand out. System roles and roles that allow banning are for the owner only.
@@ -223,7 +299,6 @@ export function canChangeRole(
   role: { permissions: string; is_system: boolean },
 ): boolean {
   if (isOwner) return true
-  const bits = deserializePermissions(role.permissions)
-  if (role.is_system || grantable === 0n || hasPermission(bits, Permission.BAN_MEMBERS)) return false
-  return hasPermission(grantable, Permission.ADMINISTRATOR) || (bits & ~grantable) === 0n
+  if (role.is_system || hasPermission(deserializePermissions(role.permissions), Permission.BAN_MEMBERS)) return false
+  return canGiveRole(grantable, role)
 }

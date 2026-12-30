@@ -8,7 +8,7 @@ import { useServers } from '@/composables/useServers'
 import { useRoles } from '@/composables/useRoles'
 import { useRolesStore } from '@/stores/roles'
 import { backend } from '@/lib/backend'
-import { Permission, canChangeRole, grantablePermissions, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
+import { Permission, PERMISSION_GROUPS, canChangeRole, grantablePermissions, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
 import type { PermissionBits } from '@/lib/permissions'
 import type { Ban, Profile, Role } from '@/lib/types'
 import AuditLogViewer from '@/components/moderation/AuditLogViewer.vue'
@@ -68,65 +68,6 @@ const savingRole = ref(false)
 const showCreateRole = ref(false)
 const newRoleName = ref('')
 const creatingRole = ref(false)
-
-const PERMISSION_GROUPS: { label: string; perms: { key: keyof typeof Permission; label: string }[] }[] = [
-  {
-    label: 'Space Management',
-    perms: [
-      { key: 'MANAGE_SPACE', label: 'Manage Space' },
-      { key: 'MANAGE_ROLES', label: 'Manage Roles' },
-      { key: 'MANAGE_INVITES', label: 'Manage Invites' },
-      { key: 'VIEW_AUDIT_LOG', label: 'View Audit Log' },
-    ],
-  },
-  {
-    label: 'Channels',
-    perms: [
-      { key: 'VIEW_CHANNEL', label: 'View Channels' },
-      { key: 'MANAGE_CHANNELS', label: 'Manage Channels' },
-      { key: 'MANAGE_CATEGORIES', label: 'Manage Categories' },
-    ],
-  },
-  {
-    label: 'Messages',
-    perms: [
-      { key: 'SEND_MESSAGES', label: 'Send Messages' },
-      { key: 'ATTACH_FILES', label: 'Attach Files' },
-      { key: 'EMBED_LINKS', label: 'Embed Links' },
-      { key: 'MENTION_EVERYONE', label: 'Mention Everyone' },
-      { key: 'MANAGE_MESSAGES', label: 'Manage Messages' },
-      { key: 'ADD_REACTIONS', label: 'Add Reactions' },
-    ],
-  },
-  {
-    label: 'Moderation',
-    perms: [
-      { key: 'KICK_MEMBERS', label: 'Kick Members' },
-      { key: 'BAN_MEMBERS', label: 'Ban Members' },
-      { key: 'MUTE_MEMBERS', label: 'Mute Members' },
-      { key: 'MANAGE_BANS', label: 'Manage Bans' },
-    ],
-  },
-  {
-    label: 'Profile',
-    perms: [
-      { key: 'CHANGE_NICKNAME', label: 'Change Nickname' },
-      { key: 'MANAGE_NICKNAMES', label: 'Manage Nicknames' },
-    ],
-  },
-  {
-    label: 'Boards',
-    perms: [
-      { key: 'PUBLISH_BOARDS', label: 'Publish Boards (home space only)' },
-    ],
-  },
-  {
-    label: 'Advanced',
-    perms: [
-      { key: 'ADMINISTRATOR', label: 'Administrator (bypasses all checks)' },
-    ],
-  },
-]
 
 function openEditRole(role: Role) {
   editingRole.value = role
@@ -390,6 +331,10 @@ function getServerInitial(n: string) {
               Add
             </button>
           </div>
+
+          <p v-if="grantable !== 0n" class="mt-3 px-3 text-xs text-text-muted">
+            To give somebody a role, click them in the member list of the space.
+          </p>
         </div>
 
         <!-- Role editor -->

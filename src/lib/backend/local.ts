@@ -1055,9 +1055,10 @@ export function createLocalBackend(): Backend {
       },
 
       async removeRole(userId: string, roleId: string) {
-        let userRoles = readJson<UserRole[]>(KEYS.user_roles, [])
-        userRoles = userRoles.filter((ur) => !(ur.user_id === userId && ur.role_id === roleId))
-        writeJson(KEYS.user_roles, userRoles)
+        const userRoles = readJson<UserRole[]>(KEYS.user_roles, [])
+        const kept = userRoles.filter((ur) => !(ur.user_id === userId && ur.role_id === roleId))
+        if (kept.length === userRoles.length) throw new Error("You can't take this role away")
+        writeJson(KEYS.user_roles, kept)
       },
 
       async listChannelOverrides(channelId: string) {

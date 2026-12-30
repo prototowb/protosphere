@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+defineProps<{ loading: boolean }>()
+
 const emit = defineEmits<{
   create: [data: { question: string; options: string[] }]
   close: []
@@ -8,7 +10,6 @@ const emit = defineEmits<{
 
 const question = ref('')
 const options = ref(['', ''])
-const loading = ref(false)
 
 function addOption() {
   if (options.value.length < 6) options.value.push('')
@@ -22,7 +23,6 @@ function handleSubmit() {
   const q = question.value.trim()
   const opts = options.value.map((o) => o.trim()).filter(Boolean)
   if (!q || opts.length < 2) return
-  loading.value = true
   emit('create', { question: q, options: opts })
 }
 </script>
