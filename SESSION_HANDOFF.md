@@ -9,7 +9,8 @@
 
 ## Start here
 
-0. **PTSPH-238**, migration 075: new accounts join the home space, see PROJECT_STATUS.md. **Test accounts on staging join its home space too**; delete their membership with them.
+0. **Open decision, before any more work on boards:** whether boards stay part of this app, or move to Protocode Learn and are shown here through the integration (profile fields), like its other learning data.
+0. **Live since 2026-12-30: PTSPH-238** (#79, release #80), migration 075: new accounts join the home space, see PROJECT_STATUS.md. **Test accounts on staging join its home space too**; delete their membership with them.
 0. **Live since 2026-12-30: PTSPH-237** (#77, release #78), migration 074, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Muting, categories and roles for new members" and § "New accounts". On any other database, apply 074 before deploying the app. New accounts are made with GitHub only until the instance sends mail through its own SMTP server (then set `VITE_EMAIL_SIGN_UP=true`) or Google is switched on (then its button appears by itself).
 0. **Live since 2026-12-30: PTSPH-236** (#75, release #76), extra roles count for messages and channels, deleting polls and events, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Messages and channels". Migration 073 is on staging and production since 2026-12-30. On any other database, apply it before deploying the app.
 0. **Live since 2026-12-30: PTSPH-235** (#73, release #74), giving roles in the member window and rules for polls and events, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Giving roles, polls and events". Migration 072 is on staging and production since 2026-12-30. On any other database, apply it before deploying the app.
