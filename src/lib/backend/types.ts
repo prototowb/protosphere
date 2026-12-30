@@ -15,8 +15,18 @@ export type DmGroupWithMeta = DirectMessageGroup & {
   lastMessage: DirectMessage | null
 }
 
+/** Which ways of creating an account or signing in work on this instance. */
+export interface SignInMethods {
+  github: boolean
+  google: boolean
+  /** New accounts with an email address and a password. Signing in with one always works. */
+  emailSignUp: boolean
+}
+
 export interface Backend {
   auth: {
+    /** Never rejects: if it can't be found out, GitHub only. */
+    signInMethods(): Promise<SignInMethods>
     login(email: string, password: string): Promise<void>
     register(email: string, password: string, username: string): Promise<{ needsConfirmation: boolean }>
     loginWithOAuth(provider: string): Promise<void>

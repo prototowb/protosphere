@@ -6,9 +6,10 @@ import { useServersStore } from '@/stores/servers'
 import { useToastStore } from '@/stores/toast'
 import { useServers } from '@/composables/useServers'
 import { useRoles } from '@/composables/useRoles'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRolesStore } from '@/stores/roles'
 import { backend } from '@/lib/backend'
-import { Permission, PERMISSION_GROUPS, canChangeRole, grantablePermissions, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
+import { Permission, PERMISSION_GROUPS, addedPermissionLabels, canChangeRole, grantablePermissions, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
 import type { PermissionBits } from '@/lib/permissions'
 import type { Ban, Profile, Role } from '@/lib/types'
 import AuditLogViewer from '@/components/moderation/AuditLogViewer.vue'
@@ -43,8 +44,16 @@ async function fetchBans() {
   bans.value = await backend.bans.list(serverId.value)
 }
 
+const { check } = usePermissions(serverId, computed(() => serversStore.myRoles[serverId.value] ?? 'member'))
+const canUnban = computed(() => check(Permission.BAN_MEMBERS) || check(Permission.MANAGE_BANS))
+
 async function handleUnban(userId: string) {
-  await unbanMember(serverId.value, userId)
+  try {
+    await unbanMember(serverId.value, userId)
+    toastStore.show('Ban lifted', 'success')
+  } catch {
+    toastStore.show('Could not lift this ban', 'error')
+  }
   await fetchBans()
 }
 
@@ -64,6 +73,7 @@ const editRoleName = ref('')
 const editRoleColor = ref('')
 const editRolePermissions = ref(0n)
 const editRoleDefault = ref(false)
+const editRoleAdds = computed(() => addedPermissionLabels({ permissions: serializePermissions(editRolePermissions.value) }))
 const savingRole = ref(false)
 const showCreateRole = ref(false)
 const newRoleName = ref('')
@@ -392,6 +402,9 @@ function getServerInitial(n: string) {
             <input v-model="editRoleDefault" type="checkbox" class="accent-accent" />
             <span class="text-sm text-text-secondary">Auto-assign to new members</span>
           </label>
+          <p v-if="editRoleDefault && editRoleAdds.length > 0" class="-mt-2 mb-4 text-xs text-orange-400">
+            Everybody who joins from now on can do this: {{ editRoleAdds.join(', ') }}.
+          </p>
 
           <!-- Permission checkboxes -->
           <div class="space-y-4">
@@ -457,6 +470,7 @@ function getServerInitial(n: string) {
               <p v-if="ban.reason" class="mt-0.5 text-xs text-text-secondary">Reason: {{ ban.reason }}</p>
             </div>
             <button
+              v-if="canUnban"
               @click="handleUnban(ban.user_id)"
               class="flex-shrink-0 rounded px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
             >

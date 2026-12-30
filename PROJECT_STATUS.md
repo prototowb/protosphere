@@ -55,6 +55,14 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-237 — Muting, categories, roles for new members, lifting bans; signing up
+
+Migration **074**: the base roles moderator and admin mute, like roles with "Mute Members", and a mute holds in the database for messages, forum posts, comments and polls. "Manage Categories", "Auto-assign to new members" and "Manage Bans" do what they say. A new account no longer fails when its name is taken or too long, and its username comes from the provider instead of the email address.
+
+- **App:** Mute and Unmute in the member window and the menu; a refused message is kept in the input and the reason shown; the role editor says what everybody who joins will be able to do; Unban only for people who may; "Server Settings" also for people who can change only roles or bans. `/register` and `/login` show only the ways that work on the instance, and the sign-up page leads back to an invite.
+- **Suite** `074_muting_categories_default_roles_sign_up.sql`: 159 checks. `058` needs 074 now. The older app works with it.
+- **On any other database**, apply 074 before deploying the app. An instance with its own SMTP server sets `VITE_EMAIL_SIGN_UP=true` to keep the sign-up form with email and password.
+
 ### PTSPH-236 — Extra roles count for messages and channels; deleting polls and events ✅ deployed 2026-12-30 (#75, #76)
 
 Migration **073**: "Manage Messages" and "Manage Channels" now do in the database what the app shows. Authors change the text of a message, those who moderate pin and delete it; messages stay in their channel and channels in their space. Authors and those who moderate delete polls and events. The app marks your own vote and your reply to an event after a reload, and says so when a message or a channel can't be changed.

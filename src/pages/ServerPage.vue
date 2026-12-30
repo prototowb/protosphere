@@ -52,7 +52,7 @@ import { useMutes } from '@/composables/useMutes'
 import { useMutesStore } from '@/stores/mutes'
 import { usePolls } from '@/composables/usePolls'
 import { useEvents } from '@/composables/useEvents'
-import { canActOnMember, canKickMember, Permission } from '@/lib/permissions'
+import { canActOnMember, canSanctionMember, Permission } from '@/lib/permissions'
 import { checkAutomod } from '@/lib/automod'
 import { expandShortcodes } from '@/lib/emojiNames'
 import { backend, isLocalMode } from '@/lib/backend'
@@ -80,7 +80,7 @@ const { fetchReactionsForChannel, toggleReaction } = useReactions()
 const reactionsStore = useReactionsStore()
 const toastStore = useToastStore()
 const contextMenuStore = useContextMenuStore()
-const { fetchMutes, muteMember } = useMutes()
+const { fetchMutes, muteMember, unmuteMember } = useMutes()
 const mutesStore = useMutesStore()
 const { polls, fetchPolls, createPoll, vote: votePoll, closePoll, deletePoll } = usePolls()
 const { events, rsvpsByEvent, fetchEvents, createEvent, rsvp: rsvpEvent, deleteEvent } = useEvents()
@@ -440,12 +440,16 @@ const memberRoleGroups = computed((): RoleGroup[] => {
 const myMember = computed(() => members.value.find((m) => m.user_id === authStore.user?.id))
 const myRole = computed(() => myMember.value?.role ?? 'member')
 
-const { can, check, checkRoles } = usePermissions(serverId, myRole)
+const { can, check } = usePermissions(serverId, myRole)
 
 // Create/delete channels
 const canManageChannels = can(Permission.MANAGE_CHANNELS)
 // Create/rename/delete categories
-const canManageCategories = computed(() => checkRoles(Permission.MANAGE_SPACE))
+const canManageCategories = computed(() => check(Permission.MANAGE_CATEGORIES) || check(Permission.MANAGE_SPACE))
+// Everybody who can change something there
+const canOpenSettings = computed(() =>
+  [Permission.MANAGE_SPACE, Permission.MANAGE_CHANNELS, Permission.MANAGE_ROLES, Permission.BAN_MEMBERS, Permission.MANAGE_BANS].some(check),
+)
 // Delete others' messages, pin/unpin
 const canModerate = can(Permission.MANAGE_MESSAGES)
 // Ban members; for kicking see canKick()
@@ -500,11 +504,7 @@ async function handleSendMessage() {
   if ((!content && !hasAttachments) || sending.value || uploadingFiles.value || !channelsStore.activeChannelId || !authStore.user?.id || slowmodeRemaining.value > 0) return
   if (!canPostInChannel.value) return
 
-  // Check if user is muted
-  if (mutesStore.isMuted(serverId.value, authStore.user.id)) {
-    toastStore.show('You are muted and cannot send messages.', 'error')
-    return
-  }
+  if (mutesStore.isMuted(serverId.value, authStore.user.id) && await saysMuted()) return
 
   // Run automod check
   if (automodRules.value.length > 0) {
@@ -528,22 +528,37 @@ async function handleSendMessage() {
   }
 
   sending.value = true
+  const written = messageInput.value
+  const attached = pendingAttachments.value
   try {
     messageInput.value = ''
     localOnSent()
     if (!isLocalMode && authStore.user?.id) {
       broadcastStopTyping(authStore.user.id, myMember.value?.profile.display_name ?? 'Someone')
     }
-    const toSend = pendingAttachments.value.length > 0 ? [...pendingAttachments.value] : undefined
+    const toSend = attached.length > 0 ? [...attached] : undefined
     pendingAttachments.value = []
     await sendMessage(channelsStore.activeChannelId, authStore.user.id, content, replyingTo.value?.id, toSend)
     replyingTo.value = null
 
     const slowmode = activeChannel.value?.slowmode_seconds ?? 0
     if (slowmode > 0) startSlowmode(slowmode)
+  } catch {
+    // Nothing that was written is lost
+    if (!messageInput.value) messageInput.value = written
+    if (pendingAttachments.value.length === 0) pendingAttachments.value = attached
+    if (!(await saysMuted())) toastStore.show('Your message could not be sent', 'error')
   } finally {
     sending.value = false
   }
+}
+
+/** Whether you are muted here, as it is now, and says so if you are. */
+async function saysMuted(): Promise<boolean> {
+  await fetchMutes(serverId.value).catch(() => {})
+  if (!mutesStore.isMuted(serverId.value, authStore.user?.id ?? '')) return false
+  toastStore.show('You are muted in this space and can\'t write here.', 'error')
+  return true
 }
 
 async function uploadAttachments(files: File[] | FileList) {
@@ -595,7 +610,12 @@ function cancelEdit() {
 
 async function submitEdit() {
   if (!editingId.value || !editingContent.value.trim() || !channelsStore.activeChannelId) return
-  await editMessage(channelsStore.activeChannelId, editingId.value, editingContent.value.trim())
+  try {
+    await editMessage(channelsStore.activeChannelId, editingId.value, editingContent.value.trim())
+  } catch {
+    if (!(await saysMuted())) toastStore.show('Your message could not be changed', 'error')
+    return
+  }
   cancelEdit()
 }
 
@@ -637,7 +657,8 @@ const groupedMessages = computed((): GroupedMessage[] => {
 
 async function handleCreateCategory() {
   if (!newCategoryName.value.trim() || !serverId.value) return
-  await createCategory(serverId.value, newCategoryName.value.trim())
+  const name = newCategoryName.value.trim()
+  if (!(await attempt(() => createCategory(serverId.value, name), 'Could not create the category'))) return
   newCategoryName.value = ''
   showCreateCategory.value = false
 }
@@ -694,7 +715,7 @@ function handleDeleteCategory(categoryId: string) {
     danger: true,
     onConfirm: async () => {
       confirmDialog.value = null
-      await deleteCategory(categoryId)
+      if (!(await attempt(() => deleteCategory(categoryId), 'Could not delete this category'))) return
       fetchChannels(serverId.value)
       toastStore.show('Category deleted', 'success')
     },
@@ -709,10 +730,11 @@ function startCategoryRename(categoryId: string) {
 }
 
 async function submitCategoryRename() {
-  if (!renamingCategoryId.value || !renamingCategoryName.value.trim()) return
-  await updateCategory(renamingCategoryId.value, { name: renamingCategoryName.value.trim() })
-  renamingCategoryId.value = null
-  renamingCategoryName.value = ''
+  const id = renamingCategoryId.value
+  const name = renamingCategoryName.value.trim()
+  if (!id || !name) return
+  cancelCategoryRename() // Enter also takes the focus away, which would save it a second time
+  await attempt(() => updateCategory(id, { name }), 'Could not rename this category')
 }
 
 function cancelCategoryRename() {
@@ -884,7 +906,11 @@ function canActOn(target: Member) {
 }
 
 function canKick(target: Member) {
-  return check(Permission.KICK_MEMBERS) && canKickMember(currentServer.value?.owner_id, myMember.value, target)
+  return check(Permission.KICK_MEMBERS) && canSanctionMember(currentServer.value?.owner_id, myMember.value, target)
+}
+
+function canMute(target: Member) {
+  return check(Permission.MUTE_MEMBERS) && canSanctionMember(currentServer.value?.owner_id, myMember.value, target)
 }
 
 // The base role is for admins; custom roles with "Manage Roles" don't change it.
@@ -982,7 +1008,7 @@ async function submitForumPost(type: ForumPostType, title: string, body: string)
     toastStore.show('Forum post created', 'success')
     router.push(`/spaces/${serverId.value}/forum/${post.id}`)
   } catch {
-    toastStore.show('Failed to create forum post', 'error')
+    if (!(await saysMuted())) toastStore.show('Failed to create forum post', 'error')
   } finally {
     pendingForumMsg.value = null
   }
@@ -1014,7 +1040,7 @@ function handleMute(userId: string) {
   const member = members.value.find((m) => m.user_id === userId)
   confirmDialog.value = {
     title: 'Mute Member',
-    message: `Mute ${member?.profile.display_name ?? 'this member'}? They will not be able to send messages.`,
+    message: `Mute ${member?.profile.display_name ?? 'this member'}? They can read, but write no messages, forum posts, comments or polls in this space until you unmute them.`,
     confirmLabel: 'Mute',
     danger: true,
     inputPlaceholder: 'Reason (optional)',
@@ -1028,6 +1054,14 @@ function handleMute(userId: string) {
       }
       toastStore.show('Member muted', 'success')
     },
+  }
+}
+
+async function handleUnmute(userId: string) {
+  if (await attempt(() => unmuteMember(serverId.value, userId), 'Could not unmute this member')) {
+    toastStore.show('Member unmuted', 'success')
+  } else {
+    await fetchMutes(serverId.value).catch(() => {})
   }
 }
 
@@ -1130,9 +1164,14 @@ async function handleCreatePollSubmit(data: { question: string; options: string[
   const channel = channelsStore.activeChannelId
   const uid = authStore.user.id
   creatingPoll.value = true
-  const done = await attempt(() => createPoll(channel, data.question, data.options, uid), 'Could not create the poll')
-  creatingPoll.value = false
-  if (!done) return
+  try {
+    await createPoll(channel, data.question, data.options, uid)
+  } catch {
+    if (!(await saysMuted())) toastStore.show('Could not create the poll', 'error')
+    return
+  } finally {
+    creatingPoll.value = false
+  }
   showCreatePoll.value = false
   showPollsPanel.value = true
   showPinnedPanel.value = false
@@ -1189,6 +1228,8 @@ function onMessageContext(event: MouseEvent, msg: Message & { profile: Profile }
 function onMemberContext(event: MouseEvent, member: Member & { profile: Profile }) {
   const isMe = member.user_id === authStore.user?.id
   const canAct = canActOn(member)
+  const mayMute = canMute(member)
+  const isMuted = mutesStore.isMuted(serverId.value, member.user_id)
   contextMenuStore.show(event, memberContextItems(member, {
     isMe,
     onViewProfile: () => { selectedMember.value = member },
@@ -1214,7 +1255,8 @@ function onMemberContext(event: MouseEvent, member: Member & { profile: Profile 
     onChangeRole: canChangeRole(member) ? (role: MemberRole) => handleRoleChange(member.user_id, role) : undefined,
     onKick: canKick(member) ? () => handleKick(member.user_id) : undefined,
     onBan: canAct && check(Permission.BAN_MEMBERS) ? () => handleBan(member.user_id) : undefined,
-    onMute: checkRoles(Permission.MUTE_MEMBERS) && !isMe ? () => handleMute(member.user_id) : undefined,
+    onMute: mayMute && !isMuted ? () => handleMute(member.user_id) : undefined,
+    onUnmute: mayMute && isMuted ? () => handleUnmute(member.user_id) : undefined,
     onReport: !isMe ? () => handleReport('user', member.user_id) : undefined,
   }))
 }
@@ -1236,7 +1278,7 @@ function onServerHeaderContext(event: MouseEvent) {
     onInvite: () => { showInvite.value = true },
     onCreateChannel: () => { showCreateChannel.value = true },
     onCreateCategory: canManageCategories.value ? () => { showCreateCategory.value = true } : undefined,
-    onServerSettings: () => { router.push(`/servers/${serverId.value}/settings`) },
+    onServerSettings: canOpenSettings.value ? () => { router.push(`/servers/${serverId.value}/settings`) } : undefined,
     onMarkAllRead: () => {
       channelsStore.channels.forEach((c) => markRead(c.id))
       refreshUnread(channelsStore.channels.map((c) => c.id))
@@ -1288,7 +1330,7 @@ function onServerHeaderContext(event: MouseEvent) {
               Create Category
             </button>
             <button
-              v-if="canManageChannels"
+              v-if="canOpenSettings"
               @click="router.push(`/servers/${serverId}/settings`); showServerActions = false"
               class="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-text-primary hover:bg-bg-hover"
             >
@@ -1768,6 +1810,8 @@ function onServerHeaderContext(event: MouseEvent) {
     :can-change-role="canChangeRole(selectedMember)"
     :can-kick="canKick(selectedMember)"
     :can-ban="canBan && canActOn(selectedMember)"
+    :can-mute="canMute(selectedMember)"
+    :is-muted="mutesStore.isMuted(serverId, selectedMember.user_id)"
     :is-owner="isOwner"
     :owner-id="currentServer?.owner_id"
     @close="selectedMember = null"
@@ -1775,6 +1819,8 @@ function onServerHeaderContext(event: MouseEvent) {
     @change-role="handleRoleChange(selectedMember!.user_id, $event)"
     @kick="handleKick(selectedMember!.user_id)"
     @ban="handleBan(selectedMember!.user_id)"
+    @mute="handleMute(selectedMember!.user_id)"
+    @unmute="handleUnmute(selectedMember!.user_id)"
   />
 
   <!-- Create Channel Dialog -->

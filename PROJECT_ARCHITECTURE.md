@@ -206,7 +206,7 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 ### Auth Flow
 
 1. User signs up via Supabase Auth (email/password or OAuth)
-2. Database trigger creates `profiles` row (username from metadata or email prefix)
+2. Database trigger creates `profiles` row (see "New accounts")
 3. JWT issued, stored client-side
 4. All API calls include JWT — Supabase RLS validates per-row
 
@@ -264,7 +264,9 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 | `servers` | Public or members | Authenticated | Owner only | Owner only |
 | `channels` | Space members | Admin+ or Manage Channels (see 073) | Same | Same |
 | `reactions` | Space members | Members (own) | — | Own only |
-| `bans` | Space members | Admin+ or Ban Members (see 070) | — | Admin+ |
+| `bans` | Space members | Admin+ or Ban Members (see 070) | — | Admin+, Ban Members or Manage Bans |
+| `mutes` | Own, and people who may mute | Mod+ or Mute Members (see 074) | Same | Same |
+| `channel_categories` | Space members | Admin+, Manage Categories or Manage Space | Same | Same |
 
 ### Policy Summary (v2 — M11/M15)
 
@@ -309,8 +311,8 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Taking away:** the same. System roles, roles that allow banning, and the roles of people who may ban are for the owner only (`private.can_change_role`, `can_act_on_member`).
 - **Kicking** (`private.can_kick`): admins as described for 070. Moderators and roles with Kick Members remove plain members: base role member, and no role that gives them more than every member has.
 - **Memberships:** `authenticated` may update only `role` and `nickname`. Only the owner gives the base role `owner`. **A new column of `members` that the app changes needs its own `GRANT`.**
-- **In the app:** `canKickMember`, `grantablePermissions` and `canChangeRole` in `src/lib/permissions.ts` follow these rules. Moderators and above keep the buttons of their base role next to custom roles. Muting and categories count custom roles only (`checkRoles` in `usePermissions`), as in the database.
-- **A refused delete is no error for the API**, it just finds no row. `members.kick`, `roles.delete`, `roles.removeRole`, `messages.delete`, `channels.delete`, `polls.delete` and `events.delete` therefore count the rows and fail if there are none.
+- **In the app:** `canSanctionMember`, `grantablePermissions` and `canChangeRole` in `src/lib/permissions.ts` follow these rules. Moderators and above keep the buttons of their base role next to custom roles.
+- **A refused delete is no error for the API**, it just finds no row. `members.kick`, `bans.remove`, `mutes.remove`, `roles.delete`, `roles.removeRole`, `messages.delete`, `channels.delete`, `categories.delete`, `polls.delete` and `events.delete` therefore count the rows and fail if there are none.
 
 ### Giving roles, polls and events (migration 072)
 
@@ -327,7 +329,21 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Messages:** only the author changes the text (trigger `guard_message_text`); those who moderate pin, delete and make forum posts of messages. `authenticated` updates only `content`, `edited_at`, `is_pinned`, `expires_at` and `forum_post_id`, so a message stays in its channel, with its author and date.
 - **Channels:** `authenticated` updates only `name`, `description`, `slowmode_seconds`, `position` and `category_id`, so a channel stays in its space.
 - **A new column of `messages` or `channels` that the app changes needs its own `GRANT`.**
-- Muting, categories, automod rules, the audit log and handing out roles still need a role of the space, whatever the base role.
+- Automod rules, reports, the audit log and handing out roles still need a role of the space, whatever the base role.
+
+### Muting, categories and roles for new members (migration 074)
+
+- **Who mutes whom** (`private.can_mute`): the same people as for kicking, with Mute Members in place of Kick Members; both use `private.can_sanction`. Whoever may mute somebody may also unmute them. Leaving and coming back doesn't lift a mute.
+- **What it does:** a muted person writes no messages, forum posts, comments or polls in that space and changes no text there, until the mute is lifted or `expires_at` has passed. Reading, voting, reacting and deleting their own things stays possible, and so does everything in other spaces and in direct messages. The rules are the restrictive policies `…_not_muted`, on top of those for writing. **A new table people write in needs one too** (`private.is_muted`).
+- **In the app:** the page asks for the mutes again when something can't be sent, says so, and keeps the text.
+- **Categories** (`private.can_manage_categories`): `authenticated` updates only `name` and `position`, so a category stays in its space. Deleting one leaves its channels without a category.
+- **New members** get every role with `is_default` from the trigger `members_give_default_roles`, however they joined. People who are already members get nothing.
+
+### New accounts (migration 074)
+
+- `handle_new_user` makes the profile. The username is the one from the sign-up form; otherwise it is made from the login name at the provider, the full name, or the first part of the email address, in this order. A name that is taken gets `_` and eight characters of the account's id.
+- **What the sign-up page offers** comes from the Auth settings of the instance (`auth.signInMethods`, `src/lib/signInMethods.ts`): GitHub and Google when they are switched on in Supabase, email and password only if no confirmation mail is needed or `VITE_EMAIL_SIGN_UP=true` says that the instance's own SMTP server works. Signing in with a password is always offered.
+- `/register` keeps `?redirect=` like `/login`, so an invite link leads back to the invite.
 
 ### Profiles without an account (migration 069)
 

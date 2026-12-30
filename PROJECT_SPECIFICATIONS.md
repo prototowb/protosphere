@@ -342,7 +342,7 @@ PRIMARY KEY (event_id, user_id)
 ### OAuth Providers (MVP)
 - **GitHub** — primary audience is developers
 - **Google** — broad accessibility
-- **Email/password** — always available as fallback
+- **Email/password** — signing in always, signing up only if the instance can send the confirmation mail
 
 ### Unified Identity Across Services
 - Supabase project = single auth instance
@@ -718,7 +718,9 @@ CREATE POLICY "messages_insert" ON messages FOR INSERT WITH CHECK (
 -- servers: owner can update/delete
 -- channels: admin+ or Manage Channels can create/update/delete (073)
 -- reactions: members can add/remove own
--- bans: admin+ or Ban Members can insert, admin+ can delete
+-- bans: admin+ or Ban Members can insert; admin+, Ban Members or Manage Bans can delete (074)
+-- mutes: moderators+ or Mute Members, for people below them; muted people write nothing (074)
+-- channel_categories: admin+, Manage Categories or Manage Space (074)
 -- roles, user_roles: Manage Roles, up to the permissions people hold themselves (071)
 -- polls, votes, replies to events: members of the space; events: moderators (072)
 -- messages: authors change the text; moderators and Manage Messages pin and delete (073)

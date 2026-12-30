@@ -4,7 +4,7 @@ import {
   canActOnMember,
   canChangeRole,
   canGiveRole,
-  canKickMember,
+  canSanctionMember,
   grantablePermissions,
   Permission,
   PermissionPresets,
@@ -254,24 +254,24 @@ describe('canActOnMember', () => {
   })
 })
 
-describe('canKickMember', () => {
+describe('canSanctionMember', () => {
   const as = (role: string, user_id = role) => ({ user_id, role })
   const targets = (actor: ReturnType<typeof as>) =>
-    ['member', 'moderator', 'admin', 'owner'].filter((role) => canKickMember('owner', actor, as(role)))
+    ['member', 'moderator', 'admin', 'owner'].filter((role) => canSanctionMember('owner', actor, as(role)))
 
-  it('moderators and members with "Kick Members" remove plain members', () => {
+  it('moderators and members with "Kick Members" or "Mute Members": plain members', () => {
     expect(targets(as('moderator', 'actor'))).toEqual(['member'])
     expect(targets(as('member', 'actor'))).toEqual(['member'])
   })
 
-  it('admins also remove moderators, the owner everybody else', () => {
+  it('admins also moderators, the owner everybody else', () => {
     expect(targets(as('admin', 'actor'))).toEqual(['member', 'moderator'])
     expect(targets(as('owner'))).toEqual(['member', 'moderator', 'admin'])
   })
 
-  it('nobody removes themselves, and nothing works before the members are loaded', () => {
-    expect(canKickMember('owner', as('member', 'actor'), as('member', 'actor'))).toBe(false)
-    expect(canKickMember('owner', undefined, as('member'))).toBe(false)
+  it('nobody themselves, and nothing works before the members are loaded', () => {
+    expect(canSanctionMember('owner', as('member', 'actor'), as('member', 'actor'))).toBe(false)
+    expect(canSanctionMember('owner', undefined, as('member'))).toBe(false)
   })
 })
 

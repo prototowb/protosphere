@@ -10,6 +10,7 @@ import {
   isFieldVisibleTo,
   INTEGRATION_FETCH_TIMEOUT_MS,
 } from '@/lib/integrations'
+import { signInMethodsFromSettings } from '@/lib/signInMethods'
 import { isSessionSignedOut, sessionIdOfStoredSession } from '@/lib/singleSignOut'
 
 /**
@@ -85,6 +86,18 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       async login(email: string, password: string) {
         const { error } = await client.auth.signInWithPassword({ email, password })
         if (error) throw error
+      },
+
+      async signInMethods() {
+        try {
+          const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/settings`, {
+            headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+          })
+          if (!res.ok) throw new Error(`settings: ${res.status}`)
+          return signInMethodsFromSettings(await res.json(), import.meta.env.VITE_EMAIL_SIGN_UP === 'true')
+        } catch {
+          return { github: true, google: false, emailSignUp: false }
+        }
       },
 
       async register(email: string, password: string, username: string) {
@@ -410,17 +423,7 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
           .insert({ server_id: serverId, user_id: userId, role: 'member' })
         if (error) throw error
 
-        // Assign default role
-        const { data: defaultRole } = await client
-          .from('roles')
-          .select('id')
-          .eq('server_id', serverId)
-          .eq('is_default', true)
-          .single()
-        if (defaultRole) {
-          await client.from('user_roles').insert({ user_id: userId, role_id: (defaultRole as Role).id })
-        }
-
+        // The database gives the roles for new members (migration 074).
         // Fetch the member row in a separate query (now the user is a member)
         const { data, error: fetchError } = await client
           .from('members')
@@ -601,11 +604,11 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         return data as ChannelCategory
       },
 
+      // The database takes the channels out of the category.
       async delete(id) {
-        // Unassign channels first
-        await client.from('channels').update({ category_id: null }).eq('category_id', id)
-        const { error } = await client.from('channel_categories').delete().eq('id', id)
+        const { count, error } = await client.from('channel_categories').delete({ count: 'exact' }).eq('id', id)
         if (error) throw error
+        if (!count) throw new Error("You can't delete this category")
       },
     },
 
@@ -662,12 +665,13 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async remove(serverId: string, userId: string) {
-        const { error } = await client
+        const { count, error } = await client
           .from('bans')
-          .delete()
+          .delete({ count: 'exact' })
           .eq('server_id', serverId)
           .eq('user_id', userId)
         if (error) throw error
+        if (!count) throw new Error("You can't lift this ban")
       },
 
       async check(serverId: string, userId: string) {
@@ -997,8 +1001,9 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async remove(serverId, userId) {
-        const { error } = await client.from('mutes').delete().eq('server_id', serverId).eq('user_id', userId)
+        const { count, error } = await client.from('mutes').delete({ count: 'exact' }).eq('server_id', serverId).eq('user_id', userId)
         if (error) throw error
+        if (!count) throw new Error("You can't unmute this person")
       },
 
       async check(serverId, userId) {

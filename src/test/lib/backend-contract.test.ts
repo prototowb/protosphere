@@ -449,6 +449,20 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         expect(await names()).not.toContain('Publisher')
         await expect(b.roles.removeRole(guestId, role.id)).rejects.toThrow()
       })
+
+      it('new members get every role for new members, others keep what they have', async () => {
+        const b = getBackend()
+        for (const name of ['early', 'late', 'owner']) await b.auth.register(`${name}@b.com`, 'pass', name)
+        const [early, late, owner] = await Promise.all(['early', 'late', 'owner'].map(async (n) => (await b.profiles.getByUsername(n)).id))
+        const space = await b.servers.create({ name: 'Roles' }, owner!)
+        const names = async (id: string) => (await b.roles.listUserRoles(space.id, id)).map((r) => r.name).sort()
+        await b.members.join(space.id, early!)
+        await b.roles.create({ server_id: space.id, name: 'Newcomer', permissions: '0', is_default: true })
+        await b.roles.create({ server_id: space.id, name: 'Other', permissions: '0' })
+        await b.members.join(space.id, late!)
+        expect(await names(early!)).toEqual(['Member'])
+        expect(await names(late!)).toEqual(['Member', 'Newcomer'])
+      })
     })
 
     // ── polls and events ────────────────────────────────────────────────────
@@ -519,6 +533,7 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         await b.bans.remove(id.space!, id.guest!)
         await b.members.join(id.space!, id.guest!)
         expect(await names()).toEqual(['admin', 'guest', 'owner'])
+        await expect(b.bans.remove(id.space!, id.guest!)).rejects.toThrow()
       })
 
       it('nobody bans the owner or themselves, only the owner bans an admin', async () => {
@@ -528,6 +543,43 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         expect(await names()).toEqual(['admin', 'guest', 'owner'])
         await b.bans.add(id.space!, id.admin!, id.owner!)
         expect(await names()).toEqual(['guest', 'owner'])
+      })
+    })
+
+    describe('mutes', () => {
+      it('moderators mute and unmute members, who write nothing meanwhile', async () => {
+        const b = getBackend()
+        const id: Record<string, string> = {}
+        for (const name of ['guest', 'owner', 'mod']) {
+          await b.auth.register(`${name}@b.com`, 'pass', name)
+          id[name] = (await b.profiles.getByUsername(name)).id
+        }
+        const space = (await b.servers.create({ name: 'Mutes' }, id.owner!)).id
+        const channel = (await b.channels.list(space))[0]!.id
+        for (const name of ['guest', 'mod']) await b.members.join(space, id[name]!)
+        const post = await b.forum.createPost(space, 'thread', 'Before', id.owner!)
+        const writes = () => [
+          () => b.messages.send(channel, id.guest!, 'hi'),
+          () => b.forum.createPost(space, 'thread', 'Title', id.guest!),
+          () => b.forum.addComment(post.id, id.guest!, 'hi'),
+          () => b.polls.create(channel, 'Why?', ['a', 'b'], id.guest!),
+        ]
+
+        await expect(b.mutes.add(space, id.guest!, id.mod!)).rejects.toThrow() // a plain member so far
+        await b.members.updateRole(space, id.mod!, 'moderator')
+        await expect(b.mutes.add(space, id.owner!, id.mod!)).rejects.toThrow()
+        await b.mutes.add(space, id.guest!, id.mod!, 'spam')
+        expect(await b.mutes.list(space)).toMatchObject([
+          { user_id: id.guest, reason: 'spam', user_profile: { username: 'guest' }, muted_by_profile: { username: 'mod' } },
+        ])
+        for (const write of writes()) await expect(write()).rejects.toThrow('muted')
+
+        await b.mutes.remove(space, id.guest!)
+        for (const write of writes()) await expect(write()).resolves.toBeDefined()
+        await expect(b.mutes.remove(space, id.guest!)).rejects.toThrow()
+
+        await b.mutes.add(space, id.guest!, id.mod!, '', new Date(Date.now() - 1000).toISOString()) // ran out
+        for (const write of writes()) await expect(write()).resolves.toBeDefined()
       })
     })
 
