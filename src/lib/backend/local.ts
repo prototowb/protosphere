@@ -1,6 +1,7 @@
 import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessageMember, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 import type { AuthSession, Backend } from './types'
-import { canActOnMember, canKickMember, hasPermission, resolveEffectivePermissions, serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
+import { canActOnMember, canSanctionMember, hasPermission, resolveEffectivePermissions, serializePermissions, PermissionPresets, Permission, type PermissionBits } from '@/lib/permissions'
+import { isMuteActive } from '@/lib/mutes'
 import { isFieldVisibleTo } from '@/lib/integrations'
 import { isUuid, isValidSlug, publishRequirements } from '@/lib/boards'
 
@@ -83,12 +84,34 @@ function removeRolesIn(serverId: string, userId: string) {
   writeJson(KEYS.user_roles, readJson<UserRole[]>(KEYS.user_roles, []).filter((ur) => ur.user_id !== userId || !roleIds.includes(ur.role_id)))
 }
 
+// ── Moderation ───────────────────────────────────────────────────────────────
+
+const currentUserId = () => readJson<AuthSession | null>(KEYS.session, null)?.user.id ?? ''
+const serverOfChannel = (channelId: string) => readJson<Channel[]>(KEYS.channels, []).find((c) => c.id === channelId)?.server_id
+
+/** Whether the signed-in user may kick or mute a member, as in the database (migration 074). */
+function maySanction(serverId: string, userId: string, permission: PermissionBits): boolean {
+  const members = readJson<Member[]>(KEYS.members, []).filter((m) => m.server_id === serverId)
+  const actor = members.find((m) => m.user_id === currentUserId())
+  const target = members.find((m) => m.user_id === userId)
+  const ownerId = readJson<Server[]>(KEYS.servers, []).find((s) => s.id === serverId)?.owner_id
+  if (!actor || !target || !canSanctionMember(ownerId, actor, target)) return false
+  const held = readJson<UserRole[]>(KEYS.user_roles, []).filter((ur) => ur.user_id === actor.user_id).map((ur) => ur.role_id)
+  const roles = readJson<Role[]>(KEYS.roles, []).filter((r) => r.server_id === serverId && held.includes(r.id))
+  return hasPermission(resolveEffectivePermissions(roles, actor.role), permission)
+}
+
+function refuseMuted(serverId: string | undefined, userId: string): void {
+  if (readJson<Mute[]>(KEYS.mutes, []).some((m) => m.server_id === serverId && m.user_id === userId && isMuteActive(m))) {
+    throw new Error('You are muted in this space')
+  }
+}
+
 // ── Boards ───────────────────────────────────────────────────────────────────
 
 const readBoards = () => readJson<Board[]>(KEYS.boards, [])
 const itemsOf = (boardId: string) =>
   readJson<BoardItem[]>(KEYS.board_items, []).filter((i) => i.board_id === boardId).sort((a, b) => a.position - b.position)
-const currentUserId = () => readJson<AuthSession | null>(KEYS.session, null)?.user.id ?? ''
 
 /** Same codes as the database, see lib/boards.ts boardErrorMessage(). */
 function boardError(code: string, message: string): Error {
@@ -135,6 +158,10 @@ export function createLocalBackend(): Backend {
 
   const local: Backend = {
     auth: {
+      async signInMethods() {
+        return { github: false, google: false, emailSignUp: true }
+      },
+
       async login(email: string, password: string) {
         const users = readJson<StoredUser[]>(KEYS.users, [])
         const user = users.find((u) => u.email === email)
@@ -563,16 +590,14 @@ export function createLocalBackend(): Backend {
           writeJson(KEYS.servers, servers)
         }
 
-        // Assign default role
-        const allRoles = readJson<Role[]>(KEYS.roles, [])
-        const defaultRole = allRoles.find((r) => r.server_id === serverId && r.is_default)
-        if (defaultRole) {
-          const userRoles = readJson<UserRole[]>(KEYS.user_roles, [])
-          if (!userRoles.some((ur) => ur.user_id === userId && ur.role_id === defaultRole.id)) {
-            userRoles.push({ user_id: userId, role_id: defaultRole.id, assigned_at: new Date().toISOString() })
-            writeJson(KEYS.user_roles, userRoles)
-          }
+        // The roles for new members
+        const userRoles = readJson<UserRole[]>(KEYS.user_roles, [])
+        for (const role of readJson<Role[]>(KEYS.roles, [])) {
+          if (role.server_id !== serverId || !role.is_default) continue
+          if (userRoles.some((ur) => ur.user_id === userId && ur.role_id === role.id)) continue
+          userRoles.push({ user_id: userId, role_id: role.id, assigned_at: new Date().toISOString() })
         }
+        writeJson(KEYS.user_roles, userRoles)
 
         return member
       },
@@ -594,14 +619,7 @@ export function createLocalBackend(): Backend {
       },
 
       async kick(serverId: string, userId: string) {
-        const members = await local.members.list(serverId)
-        const actor = members.find((m) => m.user_id === currentUserId())
-        const target = members.find((m) => m.user_id === userId)
-        const roles = await local.roles.listUserRoles(serverId, currentUserId())
-        const { owner_id } = await local.servers.get(serverId)
-        if (!target || !canKickMember(owner_id, actor, target) || !hasPermission(resolveEffectivePermissions(roles, actor?.role), Permission.KICK_MEMBERS)) {
-          throw new Error("You can't remove this person")
-        }
+        if (!maySanction(serverId, userId, Permission.KICK_MEMBERS)) throw new Error("You can't remove this person")
         await local.members.leave(serverId, userId)
       },
 
@@ -643,6 +661,7 @@ export function createLocalBackend(): Backend {
         const profiles = readJson<Record<string, Profile>>(KEYS.profiles, {})
         const profile = profiles[authorId]
         if (!profile) throw new Error('Profile not found')
+        refuseMuted(serverOfChannel(channelId), authorId)
 
         const message: Message = {
           id: crypto.randomUUID(),
@@ -855,9 +874,10 @@ export function createLocalBackend(): Backend {
       },
 
       async remove(serverId: string, userId: string) {
-        let bans = readJson<Ban[]>(KEYS.bans, [])
-        bans = bans.filter((b) => !(b.server_id === serverId && b.user_id === userId))
-        writeJson(KEYS.bans, bans)
+        const bans = readJson<Ban[]>(KEYS.bans, [])
+        const kept = bans.filter((b) => !(b.server_id === serverId && b.user_id === userId))
+        if (kept.length === bans.length) throw new Error("You can't lift this ban")
+        writeJson(KEYS.bans, kept)
       },
 
       async check(serverId: string, userId: string) {
@@ -1155,14 +1175,14 @@ export function createLocalBackend(): Backend {
     reports: {
       async list(serverId, status, offset = 0, limit = 50) {
         const reports = readJson<Report[]>(KEYS.reports, [])
-        const profiles = readJson<Profile[]>(KEYS.profiles, [])
+        const profiles = readJson<Record<string, Profile>>(KEYS.profiles, {})
         let filtered = reports
         if (serverId) filtered = filtered.filter((r) => r.server_id === serverId)
         if (status) filtered = filtered.filter((r) => r.status === status)
         return filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(offset, offset + limit).map((r) => ({
           ...r,
-          reporter_profile: profiles.find((p) => p.id === r.reporter_id) as Profile,
-          reviewer_profile: r.reviewed_by ? (profiles.find((p) => p.id === r.reviewed_by) ?? null) : null,
+          reporter_profile: profiles[r.reporter_id] as Profile,
+          reviewer_profile: r.reviewed_by ? (profiles[r.reviewed_by] ?? null) : null,
         }))
       },
 
@@ -1215,17 +1235,21 @@ export function createLocalBackend(): Backend {
     mutes: {
       async list(serverId) {
         const mutes = readJson<Mute[]>(KEYS.mutes, [])
-        const profiles = readJson<Profile[]>(KEYS.profiles, [])
+        const profiles = readJson<Record<string, Profile>>(KEYS.profiles, {})
         return mutes
           .filter((m) => m.server_id === serverId && (!m.expires_at || new Date(m.expires_at) > new Date()))
           .map((m) => ({
             ...m,
-            user_profile: profiles.find((p) => p.id === m.user_id) as Profile,
-            muted_by_profile: profiles.find((p) => p.id === m.muted_by) as Profile,
+            user_profile: profiles[m.user_id] as Profile,
+            muted_by_profile: profiles[m.muted_by] as Profile,
           }))
       },
 
       async add(serverId, userId, mutedBy, reason = '', expiresAt = null) {
+        // Themselves: the word filter, which runs in the author's app.
+        if (userId !== mutedBy && !maySanction(serverId, userId, Permission.MUTE_MEMBERS)) {
+          throw new Error("You can't mute this person")
+        }
         const mutes = readJson<Mute[]>(KEYS.mutes, [])
         const mute: Mute = {
           server_id: serverId,
@@ -1245,6 +1269,7 @@ export function createLocalBackend(): Backend {
       async remove(serverId, userId) {
         const mutes = readJson<Mute[]>(KEYS.mutes, [])
         const filtered = mutes.filter((m) => !(m.server_id === serverId && m.user_id === userId))
+        if (filtered.length === mutes.length) throw new Error("You can't unmute this person")
         writeJson(KEYS.mutes, filtered)
       },
 
@@ -1307,6 +1332,7 @@ export function createLocalBackend(): Backend {
 
     forum: {
       async createPost(spaceId, type, title, createdBy, sourceMessageId = null, body = null) {
+        refuseMuted(spaceId, createdBy)
         const posts = readJson<ForumPost[]>('protosphere_forum_posts', [])
         const post: ForumPost = {
           id: crypto.randomUUID(),
@@ -1417,6 +1443,7 @@ export function createLocalBackend(): Backend {
       },
 
       async addComment(postId, authorId, content, parentCommentId = null) {
+        refuseMuted(readJson<ForumPost[]>('protosphere_forum_posts', []).find((p) => p.id === postId)?.space_id, authorId)
         const comments = readJson<ForumComment[]>('protosphere_forum_comments', [])
         const profiles = readJson<Record<string, Profile>>('protosphere_profiles', {})
         const comment: ForumComment = {
@@ -1588,6 +1615,7 @@ export function createLocalBackend(): Backend {
 
     polls: {
       async create(channelId, question, optionTexts, createdBy) {
+        refuseMuted(serverOfChannel(channelId), createdBy)
         const polls = readJson<Poll[]>(KEYS.polls, [])
         const poll: Poll = {
           id: crypto.randomUUID(),
@@ -1826,6 +1854,7 @@ export function createLocalBackend(): Backend {
         const posts = readJson<ForumPost[]>('protosphere_forum_posts', [])
         const existing = posts.find((p) => p.id === board.discussion_id && !p.is_deleted)
         if (existing) return existing.id
+        refuseMuted(board.space_id, currentUserId())
         const now = new Date().toISOString()
         const post: ForumPost = {
           id: crypto.randomUUID(), space_id: board.space_id, source_message_id: null, type: 'thread', title: board.title, body,

@@ -10,6 +10,8 @@ defineProps<{
   canChangeRole: boolean
   canKick: boolean
   canBan: boolean
+  canMute: boolean
+  isMuted: boolean
   isOwner: boolean
   ownerId: string | undefined
 }>()
@@ -20,6 +22,8 @@ const emit = defineEmits<{
   changeRole: [role: MemberRole]
   kick: []
   ban: []
+  mute: []
+  unmute: []
 }>()
 </script>
 
@@ -63,6 +67,7 @@ const emit = defineEmits<{
             'bg-bg-tertiary text-text-muted': member.role === 'member',
           }"
         >{{ member.role }}</span>
+        <span v-if="isMuted" class="ml-1 inline-block rounded bg-orange-400/15 px-2 py-0.5 text-xs font-medium text-orange-400">muted</span>
 
         <div v-if="member.profile.bio" class="mt-3 border-t border-bg-tertiary pt-3">
           <p class="text-xs font-semibold uppercase text-text-muted">About Me</p>
@@ -105,8 +110,15 @@ const emit = defineEmits<{
 
         <MemberRoles :member="member" :owner-id="ownerId" />
 
-        <!-- Kick / Ban buttons -->
-        <div v-if="(canKick || canBan) && !isSelf" class="mt-3 flex gap-2">
+        <!-- Mute / Kick / Ban buttons -->
+        <div v-if="(canMute || canKick || canBan) && !isSelf" class="mt-3 flex gap-2">
+          <button
+            v-if="canMute"
+            @click="isMuted ? emit('unmute') : emit('mute')"
+            class="flex-1 rounded bg-bg-tertiary px-3 py-2 text-sm font-medium text-text-secondary hover:bg-bg-hover"
+          >
+            {{ isMuted ? 'Unmute' : 'Mute' }}
+          </button>
           <button
             v-if="canKick"
             @click="emit('kick')"
