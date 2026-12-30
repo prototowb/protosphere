@@ -19,7 +19,7 @@ session_handoff: "SESSION_HANDOFF.md — short, rolling, read first each session
 - **Live:** chat.protocode.xyz serves `dist-main` `a9d9a4c4`, built from `e8df2f44` (release #70): one rule for banning, removing and changing members (PTSPH-233). staging-chat.protocode.xyz serves `dist-development` `b42b0a83`, built from `85f5e2a1`, the same code.
 - **Sign in to apps with Protosphere** (PTSPH-213) is deployed. The consent page is unused until the project's OAuth server is switched on (Dashboard → Authentication → OAuth Server) and an app is registered.
 - **Live check 2026-12-30** (bundle `index-Ch2W-8U1.js`): the home, login and register pages render without errors; signed-out direct loads of `/boards`, the editor, an invite link, the community settings and the direct messages go to `/login?redirect=` with the path kept; a failed sign-in leaves no token in the address. Signed in, spaces, invite codes, bans, boards and forum comments were checked on staging.
-- Migrations 050–070 are applied to both Supabase projects (060–070: production 2026-12-29). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
+- Migrations 050–071 are applied to both Supabase projects (060–070: production 2026-12-29, 071: 2026-12-30). 058 and 059 went to staging and prod on 2026-12-22, after a drift check and rolled-back runs of their test suites.
 - Single sign-out (PTSPH-211) and the return redirect (PTSPH-212) have been live since 2026-11-24.
 - Auth uses hybrid storage: the full session in `localStorage`, plus a shared `.protocode.xyz` cookie that Protocode Learn exchanges through its `protosphere-sso-exchange` function. Since PTSPH-210 (2026-11-23) that cookie holds only the access token and its expiry.
 - CI publishes builds to the orphan `dist-development` / `dist-main` branches on every push to `development` / `main` (since PTSPH-215), and Netcup pulls from those.
@@ -54,6 +54,12 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 ---
 
 ## Active Tickets
+
+### PTSPH-234 — Roles, kicking and the buttons of moderators
+
+Migration **071**: people with Manage Roles hand out what they hold themselves; moderators and roles with Kick Members remove plain members; of a membership only role and nickname can be changed. Moderators keep their buttons when they also have a custom role, the role editor shows what somebody can change, and the app says so when a kick fails.
+
+Suite: `supabase/tests/071_role_and_kick_rules.sql` (120 checks). The suites 058 and 070 follow the new rules and need 071. Apply 071 before deploying the app; the older app works with it.
 
 ### PTSPH-233 — One rule for banning, removing and changing members ✅ deployed 2026-12-30 (#69, #70)
 

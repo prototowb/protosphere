@@ -14,7 +14,7 @@
 -- drop the \i line. Anywhere other than a local stack, run it only as a
 -- rolled-back dry run.
 --
--- Requires a database at 069 with at least three profiles.
+-- Requires three profiles. The expectations are those with 071.
 
 \set ON_ERROR_STOP on
 \set QUIET on
@@ -160,7 +160,7 @@ SELECT pg_temp.holds('as a plain member', $q$(SELECT role = 'member' FROM member
 SELECT pg_temp.cast_as('member', 'member');
 SELECT pg_temp.step('a member removes a member', 'a', $q$DELETE FROM members WHERE server_id = {s} AND user_id = {t}$q$, '0');
 SELECT pg_temp.cast_as('moderator', 'member');
-SELECT pg_temp.step('a moderator removes a member', 'a', $q$DELETE FROM members WHERE server_id = {s} AND user_id = {t}$q$, '0');
+SELECT pg_temp.step('a moderator removes a member', 'a', $q$DELETE FROM members WHERE server_id = {s} AND user_id = {t}$q$, '1');
 SELECT pg_temp.cast_as('member+', 'member');
 SELECT pg_temp.step('Ban Members alone removes a member', 'a', $q$DELETE FROM members WHERE server_id = {s} AND user_id = {t}$q$, '0');
 SELECT pg_temp.cast_as('admin', 'member');
@@ -200,7 +200,7 @@ SELECT pg_temp.step('the owner changes their own role', 'o', $q$UPDATE members S
 SELECT pg_temp.cast_as('admin', 'admin');
 SELECT pg_temp.step('the owner demotes an admin', 'o', $q$UPDATE members SET role = 'member' WHERE server_id = {s} AND user_id = {t}$q$, '1');
 SELECT pg_temp.step('an admin moves a member to a space they do not run', 'a', $q$UPDATE members SET server_id = {n} WHERE server_id = {s} AND user_id = {t}$q$, '42501');
-SELECT pg_temp.step('signed out: changes a role', 'anon', $q$UPDATE members SET role = 'admin' WHERE server_id = {s} AND user_id = {t}$q$, '0');
+SELECT pg_temp.step('signed out: changes a role', 'anon', $q$UPDATE members SET role = 'admin' WHERE server_id = {s} AND user_id = {t}$q$, '42501');
 
 -- ── Grants ──────────────────────────────────────────────────────────────────
 SELECT pg_temp.holds('the helpers are closed to signed-out visitors', $q$NOT has_function_privilege('anon', 'private.can_ban(uuid, uuid)', 'EXECUTE') AND NOT has_function_privilege('anon', 'private.can_act_on_member(uuid, uuid, uuid)', 'EXECUTE')$q$);

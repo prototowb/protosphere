@@ -76,6 +76,8 @@ export interface Backend {
     getMyRoles(userId: string): Promise<{ server_id: string; role: string }[]>
     join(serverId: string, userId: string): Promise<Member>
     leave(serverId: string, userId: string): Promise<void>
+    /** Removes somebody else; rejects if the signed-in user may not. */
+    kick(serverId: string, userId: string): Promise<void>
     updateRole(serverId: string, userId: string, role: Member['role']): Promise<Member>
   }
   messages: {

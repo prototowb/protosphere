@@ -61,7 +61,7 @@ export function useServers() {
 
   async function kickMember(serverId: string, userId: string) {
     if (!authStore.user?.id) return
-    await backend.members.leave(serverId, userId)
+    await backend.members.kick(serverId, userId)
     // Fire-and-forget audit log — don't block the operation
     backend.audit_log.log(serverId, authStore.user.id, 'member.kick', 'member', userId).catch(() => {})
   }
