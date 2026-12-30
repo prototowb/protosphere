@@ -430,6 +430,26 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
       })
     })
 
+    // ── roles ───────────────────────────────────────────────────────────────
+
+    describe('roles', () => {
+      it('gives a role and takes it away; what is not there cannot be taken', async () => {
+        const b = getBackend()
+        for (const name of ['guest', 'owner']) await b.auth.register(`${name}@b.com`, 'pass', name)
+        const guestId = (await b.profiles.getByUsername('guest')).id
+        const space = await b.servers.create({ name: 'Roles' }, (await b.profiles.getByUsername('owner')).id)
+        await b.members.join(space.id, guestId)
+        const role = await b.roles.create({ server_id: space.id, name: 'Publisher', permissions: '1' })
+        const names = async () => (await b.roles.listUserRoles(space.id, guestId)).map((r) => r.name)
+
+        await b.roles.assignRole(guestId, role.id)
+        expect(await names()).toContain('Publisher')
+        await b.roles.removeRole(guestId, role.id)
+        expect(await names()).not.toContain('Publisher')
+        await expect(b.roles.removeRole(guestId, role.id)).rejects.toThrow()
+      })
+    })
+
     // ── bans ────────────────────────────────────────────────────────────────
 
     describe('bans', () => {

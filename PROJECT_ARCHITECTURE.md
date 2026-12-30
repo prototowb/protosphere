@@ -114,10 +114,10 @@ The central communication hub for a single online community. Protosphere provide
 
 | Table | Purpose | Key Fields |
 |-------|---------|------------|
-| `polls` | Embedded polls in messages | message_id, question, allow_multiple, closes_at |
+| `polls` | Polls of a channel | channel_id, question, created_by, closed_at |
 | `poll_options` | Poll choices | poll_id, text, position |
-| `poll_votes` | User votes | poll_id, option_id, user_id |
-| `events` | Community events | server_id, title, starts_at, ends_at, location |
+| `poll_votes` | One vote per person and poll | poll_id, user_id, option_id |
+| `events` | Community events | server_id, channel_id, title, description, start_at, end_at, created_by |
 | `event_rsvps` | Event RSVPs | event_id, user_id, status (going/maybe/not_going) |
 
 ### Forum Tables (M22–M23)
@@ -310,7 +310,15 @@ A new function is closed until its migration opens it. In `public` only `service
 - **Kicking** (`private.can_kick`): admins as described for 070. Moderators and roles with Kick Members remove plain members: base role member, and no role that gives them more than every member has.
 - **Memberships:** `authenticated` may update only `role` and `nickname`. Only the owner gives the base role `owner`. **A new column of `members` that the app changes needs its own `GRANT`.**
 - **In the app:** `canKickMember`, `grantablePermissions` and `canChangeRole` in `src/lib/permissions.ts` follow these rules. Moderators and above keep the buttons of their base role next to custom roles. Muting and categories count custom roles only (`checkRoles` in `usePermissions`), as in the database.
-- **A refused delete is no error for the API**, it just finds no row. `members.kick` and `roles.delete` therefore count the rows and fail if there are none.
+- **A refused delete is no error for the API**, it just finds no row. `members.kick`, `roles.delete` and `roles.removeRole` therefore count the rows and fail if there are none.
+
+### Giving roles, polls and events (migration 072)
+
+- **Giving roles:** `MemberRoles` in the member window (`MemberProfilePanel`) shows the extra roles of a person and lets people who may hand them out change them (`canGiveRole`, `canActOnMember` with the roles of the person). It asks before a role that allows banning, because only the owner takes that one away. The database gives roles to members of the role's space only.
+- **Base role:** changing it needs the base role admin or above; Manage Roles isn't enough. The app offers it accordingly.
+- **Polls:** members make them, the author adds the answers. The author, moderators and roles with Manage Messages close them, for good. Votes need an open poll and an answer of that poll.
+- **Events:** made by moderators and roles with Manage Messages; a channel has to belong to the same space. Members reply for themselves.
+- **Columns:** `authenticated` may insert only what the app sends and update only `polls.closed_at`; votes and replies are upserts and keep table-wide `UPDATE`. **A new column of `polls`, `poll_options` or `events` that the app writes needs its own `GRANT`.**
 
 ### Profiles without an account (migration 069)
 
