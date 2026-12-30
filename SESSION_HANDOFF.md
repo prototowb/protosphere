@@ -9,7 +9,7 @@
 
 ## Start here
 
-0. **PTSPH-236** (extra roles count for messages and channels, deleting polls and events), see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Messages and channels". Migration 073 is on staging and production since 2026-12-30. On any other database, apply it before deploying the app. Known gaps: "Auto-assign to new members" and "Manage Categories" have no effect against the database (categories need Manage Space), and the base roles moderator and admin don't mute.
+0. **Live since 2026-12-30: PTSPH-236** (#75, release #76), extra roles count for messages and channels, deleting polls and events, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Messages and channels". Migration 073 is on staging and production since 2026-12-30. On any other database, apply it before deploying the app. Known gaps: "Auto-assign to new members" and "Manage Categories" have no effect against the database (categories need Manage Space), and the base roles moderator and admin don't mute.
 0. **Live since 2026-12-30: PTSPH-235** (#73, release #74), giving roles in the member window and rules for polls and events, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Giving roles, polls and events". Migration 072 is on staging and production since 2026-12-30. On any other database, apply it before deploying the app.
 0. **Live since 2026-12-30: PTSPH-234** (#71, release #72), migration 071, see PROJECT_STATUS.md and PROJECT_ARCHITECTURE.md § "Roles and kicking". On any other database, apply 071 before deploying the app.
 0. **Live since 2026-12-30: PTSPH-233** (#69, release #70), migration 070, see PROJECT_STATUS.md. A ban ends the membership through a trigger, so the app only adds the ban. On any other database, apply 070 before deploying the app.
