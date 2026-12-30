@@ -89,7 +89,7 @@ async function change(role: Role) {
 
     <template v-if="canEdit">
       <p class="mb-2 text-xs text-text-muted">
-        They add permissions. Deleting messages and changing channels still depends on the role above.
+        They add permissions to the role above.
       </p>
       <button
         v-for="role in roles"

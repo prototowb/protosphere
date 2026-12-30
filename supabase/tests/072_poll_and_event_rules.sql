@@ -173,7 +173,6 @@ SELECT pg_temp.step('the author changes the date of closing', 'a', $q$UPDATE pol
 SELECT pg_temp.step('the author changes the question', 't', $q$UPDATE polls SET question = 'x' WHERE id = {tp}$q$, '42501');
 SELECT pg_temp.step('the author moves a poll to another channel', 't', $q$UPDATE polls SET channel_id = {c2} WHERE id = {tp}$q$, '42501');
 SELECT pg_temp.step('the author gives a poll away', 't', $q$UPDATE polls SET created_by = {a} WHERE id = {tp}$q$, '42501');
-SELECT pg_temp.step('the author deletes a poll', 't', $q$DELETE FROM polls WHERE id = {tp}$q$, '0');
 SELECT pg_temp.cast_as('moderator');
 SELECT pg_temp.step('a moderator closes the poll of somebody else', 'a', $q$UPDATE polls SET closed_at = now() WHERE id = {tp} RETURNING *$q$, '1');
 SELECT pg_temp.step('a moderator closes a poll of another space', 'a', $q$UPDATE polls SET closed_at = now() WHERE id = {np}$q$, '0');

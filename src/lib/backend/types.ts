@@ -201,13 +201,15 @@ export interface Backend {
     vote(pollId: string, optionId: string, userId: string): Promise<PollVote>
     getResults(pollId: string, userId: string): Promise<PollWithResults>
     close(pollId: string): Promise<Poll>
-    listByChannel(channelId: string): Promise<PollWithResults[]>
+    delete(pollId: string): Promise<void>
+    listByChannel(channelId: string, userId: string): Promise<PollWithResults[]>
   }
   events: {
     list(serverId: string): Promise<AppEvent[]>
     create(data: { server_id: string; channel_id?: string | null; title: string; description?: string; start_at: string; end_at?: string | null; created_by: string }): Promise<AppEvent>
     rsvp(eventId: string, userId: string, status: RsvpStatus): Promise<EventRsvp>
-    getRsvps(eventId: string): Promise<EventRsvp[]>
+    getRsvps(eventIds: string[]): Promise<EventRsvp[]>
+    delete(eventId: string): Promise<void>
   }
   community_invites: {
     create(data: { created_by: string; usage: CommunityInviteUsage; max_uses?: number | null; expires_at?: string | null }): Promise<CommunityInvite>

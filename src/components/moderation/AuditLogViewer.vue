@@ -48,6 +48,8 @@ const ACTION_LABELS: Record<string, string> = {
   'mute.remove': 'Unmuted member',
   'board.hide': 'Hid board',
   'board.restore': 'Restored board',
+  'poll.delete': 'Deleted poll',
+  'event.delete': 'Deleted event',
 }
 
 const ACTION_COLORS: Record<string, string> = {
@@ -55,6 +57,8 @@ const ACTION_COLORS: Record<string, string> = {
   'member.ban': 'text-danger',
   'member.unban': 'text-green-400',
   'message.delete': 'text-orange-400',
+  'poll.delete': 'text-orange-400',
+  'event.delete': 'text-orange-400',
   'mute.add': 'text-orange-400',
   'mute.remove': 'text-green-400',
   'role.assign': 'text-accent',
