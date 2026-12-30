@@ -34,6 +34,22 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         expect(result).toEqual({ needsConfirmation: false })
       })
 
+      it('new accounts join the home space, if it is public and registration is open', async () => {
+        const b = getBackend()
+        await b.auth.register('owner@b.com', 'pass', 'owner')
+        const space = await b.servers.create({ name: 'Home' }, (await b.profiles.getByUsername('owner')).id)
+        const names = async () => (await b.members.list(space.id)).map((m) => m.profile.username).sort()
+
+        await b.auth.register('a@b.com', 'pass', 'early')
+        expect(await names()).toEqual(['owner'])
+        await b.community.update({ home_space_id: space.id })
+        await b.auth.register('b@b.com', 'pass', 'newcomer')
+        expect(await names()).toEqual(['newcomer', 'owner'])
+        await b.community.update({ registration_mode: 'closed' })
+        await b.auth.register('c@b.com', 'pass', 'late')
+        expect(await names()).toEqual(['newcomer', 'owner'])
+      })
+
       it('throws on duplicate email', async () => {
         const b = getBackend()
         await b.auth.register('a@b.com', 'pass', 'alice')

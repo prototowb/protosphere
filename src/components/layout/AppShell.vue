@@ -15,6 +15,7 @@ import { useDmUnread } from '@/composables/useDmUnread'
 import { useContextMenuStore } from '@/stores/contextMenu'
 import { useToastStore } from '@/stores/toast'
 import { userBarContextItems } from '@/lib/contextMenuItems'
+import { DEFAULT_LOGIN_REDIRECT } from '@/lib/loginRedirect'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import CommunitySidebar from '@/components/layout/CommunitySidebar.vue'
 import SessionGuard from '@/components/layout/SessionGuard.vue'
@@ -94,6 +95,13 @@ watch(profile, (p) => {
     showOnboardingTour.value = true
   }
 }, { once: true })
+
+// From the empty messages page, where a new account lands, on to the home space it has joined
+function onTourDone() {
+  showOnboardingTour.value = false
+  const home = serversStore.servers.find((s) => s.id === communityStore.settings?.home_space_id)
+  if (home && router.currentRoute.value.path === DEFAULT_LOGIN_REDIRECT) router.push(`/channels/${home.id}/${home.id}`)
+}
 </script>
 
 <template>
@@ -101,7 +109,7 @@ watch(profile, (p) => {
   <SetupWizard v-if="showSetupWizard" @done="showSetupWizard = false" />
 
   <!-- Onboarding Tour (new users) -->
-  <OnboardingTour v-if="showOnboardingTour" @done="showOnboardingTour = false" />
+  <OnboardingTour v-if="showOnboardingTour" @done="onTourDone" />
 
   <SessionGuard />
 

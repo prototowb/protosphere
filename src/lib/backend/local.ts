@@ -226,6 +226,11 @@ export function createLocalBackend(): Backend {
         }
         writeJson(KEYS.profiles, profiles)
 
+        // New accounts join the home space, as in the database (migration 075)
+        const community = readJson<CommunitySettings | null>(KEYS.community, null)
+        const home = readJson<Server[]>(KEYS.servers, []).find((s) => s.id === community?.home_space_id)
+        if (home?.visibility === 'public' && community?.registration_mode === 'open') await local.members.join(home.id, id)
+
         setSession({
           user: { id, email },
           access_token: `local_${id}`,

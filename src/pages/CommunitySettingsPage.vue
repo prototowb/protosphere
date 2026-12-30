@@ -202,9 +202,9 @@ const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: stri
             </div>
           </section>
 
-          <!-- Boards section -->
+          <!-- Home space section -->
           <section>
-            <h2 class="mb-4 text-xs font-semibold uppercase tracking-wide text-text-muted">Boards</h2>
+            <h2 class="mb-4 text-xs font-semibold uppercase tracking-wide text-text-muted">New Members and Boards</h2>
             <div class="rounded-lg bg-bg-secondary p-4">
               <label for="home-space" class="mb-1 block text-sm font-medium text-text-secondary">Home Space</label>
               <select
@@ -212,9 +212,12 @@ const REGISTRATION_OPTIONS: { value: RegistrationMode; label: string; desc: stri
                 v-model="homeSpaceId"
                 class="w-full rounded border border-bg-tertiary bg-bg-primary px-3 py-2 text-text-primary outline-none focus:border-accent"
               >
-                <option value="">None: nobody can publish boards</option>
+                <option value="">None: nobody joins a space by default or can publish boards</option>
                 <option v-for="s in serversStore.servers" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
+              <p class="mt-1 text-xs text-text-muted">
+                New accounts join this space by themselves if it is public and registration is open. Existing accounts are left alone.
+              </p>
               <p class="mt-1 text-xs text-text-muted">
                 Only roles in this space decide who may publish boards. Give a role the "Publish Boards" permission in the space's settings.
               </p>
