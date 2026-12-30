@@ -8,14 +8,14 @@ const props = defineProps<{
   userId: string
   serverId: string
   channels: Channel[]
-  canCreate: boolean
+  canModerate: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
   create: [data: { server_id: string; channel_id: string | null; title: string; description: string; start_at: string; end_at: string | null }]
   rsvp: [data: { eventId: string; status: RsvpStatus }]
-  loadRsvps: [eventId: string]
+  delete: [event: AppEvent]
 }>()
 
 const showCreateForm = ref(false)
@@ -58,10 +58,6 @@ function rsvpCount(eventId: string, status: RsvpStatus): number {
   return props.rsvpsByEvent[eventId]?.filter((r) => r.status === status).length ?? 0
 }
 
-function handleRsvp(eventId: string, status: RsvpStatus) {
-  if (!props.rsvpsByEvent[eventId]) emit('loadRsvps', eventId)
-  emit('rsvp', { eventId, status })
-}
 </script>
 
 <template>
@@ -71,7 +67,7 @@ function handleRsvp(eventId: string, status: RsvpStatus) {
       <h3 class="text-sm font-semibold">Events</h3>
       <div class="flex items-center gap-1">
         <button
-          v-if="canCreate"
+          v-if="canModerate"
           @click="showCreateForm = !showCreateForm"
           :class="showCreateForm ? 'text-accent' : 'text-text-muted hover:text-text-primary'"
           class="rounded p-1 text-xs"
@@ -132,7 +128,16 @@ function handleRsvp(eventId: string, status: RsvpStatus) {
           :key="event.id"
           class="rounded-lg border border-bg-tertiary bg-bg-primary p-3"
         >
-          <p class="mb-0.5 text-sm font-semibold text-text-primary">{{ event.title }}</p>
+          <div class="mb-0.5 flex items-start justify-between gap-2">
+            <p class="min-w-0 break-words text-sm font-semibold text-text-primary">{{ event.title }}</p>
+            <button
+              v-if="canModerate || event.created_by === userId"
+              @click="emit('delete', event)"
+              class="flex-shrink-0 text-xs text-text-muted hover:text-danger"
+            >
+              Delete event
+            </button>
+          </div>
           <p class="mb-1 text-xs text-accent">{{ formatEventDate(event.start_at) }}</p>
           <p v-if="event.description" class="mb-2 line-clamp-2 text-xs text-text-secondary">{{ event.description }}</p>
 
@@ -141,7 +146,7 @@ function handleRsvp(eventId: string, status: RsvpStatus) {
             <button
               v-for="status in (['going', 'maybe', 'not_going'] as const)"
               :key="status"
-              @click="handleRsvp(event.id, status)"
+              @click="emit('rsvp', { eventId: event.id, status })"
               class="rounded px-2.5 py-1 text-xs font-medium transition-colors"
               :class="myRsvp(event.id) === status
                 ? status === 'going' ? 'bg-green-600/20 text-green-400'

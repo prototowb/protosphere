@@ -59,7 +59,7 @@ import { backend, isLocalMode } from '@/lib/backend'
 import { formatDate } from '@/lib/formatters'
 import { useRealtime } from '@/composables/useRealtime'
 import { usePresenceStore } from '@/stores/presence'
-import type { Message, Profile, Member, MemberRole, Channel, ChannelCategory, AutomodRule, RsvpStatus, UserStatus, NotificationLevel, Attachment, ForumPost, ForumPostType, ReportCategory } from '@/lib/types'
+import type { Message, Profile, Member, MemberRole, Channel, ChannelCategory, AutomodRule, AppEvent, Poll, RsvpStatus, UserStatus, NotificationLevel, Attachment, ForumPost, ForumPostType, ReportCategory } from '@/lib/types'
 import { useNotificationPreferences } from '@/composables/useNotificationPreferences'
 import { useSpaceRequirements, type MissingRequirement } from '@/composables/useSpaceRequirements'
 
@@ -82,8 +82,8 @@ const toastStore = useToastStore()
 const contextMenuStore = useContextMenuStore()
 const { fetchMutes, muteMember } = useMutes()
 const mutesStore = useMutesStore()
-const { polls, fetchPolls, createPoll, vote: votePoll, closePoll } = usePolls()
-const { events, rsvpsByEvent, fetchEvents, createEvent, rsvp: rsvpEvent, loadRsvps } = useEvents()
+const { polls, fetchPolls, createPoll, vote: votePoll, closePoll, deletePoll } = usePolls()
+const { events, rsvpsByEvent, fetchEvents, createEvent, rsvp: rsvpEvent, deleteEvent } = useEvents()
 const { openDM } = useDMs()
 const { updateProfile } = useProfile()
 const { typingUsers, onTyping: localOnTyping, onSent: localOnSent, startListening, stopListening } = useTyping(
@@ -607,8 +607,10 @@ function handleDeleteMessage(messageId: string) {
     danger: true,
     onConfirm: async () => {
       confirmDialog.value = null
-      if (!channelsStore.activeChannelId) return
-      await deleteMessage(channelsStore.activeChannelId, messageId, serverId.value, authStore.user?.id)
+      const channel = channelsStore.activeChannelId
+      if (!channel) return
+      const done = await attempt(() => deleteMessage(channel, messageId, serverId.value, authStore.user?.id), 'Could not delete this message')
+      if (!done) await fetchMessages(channel)
     },
   }
 }
@@ -650,6 +652,19 @@ function openEditChannel(channelId: string) {
   showEditChannel.value = true
 }
 
+async function handleCreateChannel(name: string, categoryId: string | null) {
+  showCreateChannel.value = false
+  await attempt(() => createChannel(serverId.value, name, undefined, categoryId), 'Could not create the channel')
+}
+
+async function handleSaveChannel(data: { name: string; description: string; slowmodeSeconds: number }) {
+  const id = editChannelId.value
+  if (!id) return
+  const updates = { name: data.name, description: data.description, slowmode_seconds: data.slowmodeSeconds }
+  if (!(await attempt(() => updateChannel(id, updates), 'Could not change this channel'))) return
+  showEditChannel.value = false
+  toastStore.show('Channel updated', 'success')
+}
 
 function handleDeleteChannel(chId: string) {
   const ch = channelsStore.channels.find((c) => c.id === chId)
@@ -660,7 +675,7 @@ function handleDeleteChannel(chId: string) {
     danger: true,
     onConfirm: async () => {
       confirmDialog.value = null
-      await deleteChannel(chId, serverId.value)
+      if (!(await attempt(() => deleteChannel(chId, serverId.value), 'Could not delete this channel'))) return
       toastStore.show('Channel deleted', 'success')
       if (channelsStore.activeChannelId === null && channelsStore.channels.length > 0) {
         const defaultCh = channelsStore.channels.find((c) => c.is_default) || channelsStore.channels[0]
@@ -752,10 +767,14 @@ async function onChannelDrop(targetChannelId: string) {
   const from = channelsStore.channels.find((c) => c.id === fromId)
   const to = channelsStore.channels.find((c) => c.id === targetChannelId)
   if (!from || !to) return
+  if (!(await attempt(() => moveChannel(from, to), 'Could not move this channel'))) await fetchChannels(serverId.value)
+}
 
+/** Puts a channel in the place of another one. */
+async function moveChannel(from: Channel, to: Channel) {
   // If moving to a different category, update category_id first
   if (from.category_id !== to.category_id) {
-    await updateChannel(fromId, { category_id: to.category_id })
+    await updateChannel(from.id, { category_id: to.category_id })
   }
 
   // Reorder within the target category (read fresh from store after possible update)
@@ -763,8 +782,8 @@ async function onChannelDrop(targetChannelId: string) {
     .filter((c) => c.category_id === to.category_id)
     .sort((a, b) => a.position - b.position)
 
-  const fromIdx = group.findIndex((c) => c.id === fromId)
-  const toIdx = group.findIndex((c) => c.id === targetChannelId)
+  const fromIdx = group.findIndex((c) => c.id === from.id)
+  const toIdx = group.findIndex((c) => c.id === to.id)
   if (fromIdx === -1 || toIdx === -1) return
 
   const [moved] = group.splice(fromIdx, 1)
@@ -790,7 +809,7 @@ async function onCategoryDrop(categoryId: string) {
 
   // Place at end of target category
   const group = channelsStore.channels.filter((c) => c.category_id === categoryId)
-  await updateChannel(fromId, { category_id: categoryId, position: group.length })
+  await attempt(() => updateChannel(fromId, { category_id: categoryId, position: group.length }), 'Could not move this channel')
 }
 
 function onChannelDragEnd() {
@@ -930,6 +949,17 @@ function handleBan(userId: string) {
   }
 }
 
+/** Runs a change that the database may refuse. Says so if it does. */
+async function attempt(change: () => Promise<unknown>, failure: string): Promise<boolean> {
+  try {
+    await change()
+    return true
+  } catch {
+    toastStore.show(failure, 'error')
+    return false
+  }
+}
+
 // ── Forum ─────────────────────────────────────────────────
 function handleCreateForumPost(msg: Message & { profile: Profile }) {
   pendingForumMsg.value = msg
@@ -1038,13 +1068,15 @@ async function handleToggleReaction(messageId: string, emoji: string) {
 // ── Pinning ───────────────────────────────────────────────
 async function handlePinMessage(messageId: string) {
   if (!channelsStore.activeChannelId) return
-  await pinMessage(channelsStore.activeChannelId, messageId, serverId.value, authStore.user?.id)
+  const channel = channelsStore.activeChannelId
+  await attempt(() => pinMessage(channel, messageId, serverId.value, authStore.user?.id), 'Could not pin this message')
   if (showPinnedPanel.value) await refreshPinnedPanel()
 }
 
 async function handleUnpinMessage(messageId: string) {
   if (!channelsStore.activeChannelId) return
-  await unpinMessage(channelsStore.activeChannelId, messageId, serverId.value, authStore.user?.id)
+  const channel = channelsStore.activeChannelId
+  await attempt(() => unpinMessage(channel, messageId, serverId.value, authStore.user?.id), 'Could not unpin this message')
   if (showPinnedPanel.value) await refreshPinnedPanel()
 }
 
@@ -1065,39 +1097,42 @@ async function togglePinnedPanel() {
 // ── Poll handlers ──────────────────────────────────────────
 async function handlePollVote(pollId: string, optionId: string) {
   if (!authStore.user?.id) return
-  try {
-    await votePoll(pollId, optionId, authStore.user.id)
-  } catch {
-    await handlePollError('Your vote could not be saved')
-  }
+  const uid = authStore.user.id
+  if (!(await attempt(() => votePoll(pollId, optionId, uid), 'Your vote could not be saved'))) await refreshPolls()
 }
 
 async function handlePollClose(pollId: string) {
-  if (!channelsStore.activeChannelId) return
-  try {
-    await closePoll(pollId, channelsStore.activeChannelId)
-  } catch {
-    await handlePollError('Could not close this poll')
+  const channel = channelsStore.activeChannelId
+  if (!channel) return
+  if (!(await attempt(() => closePoll(pollId, channel), 'Could not close this poll'))) await refreshPolls()
+}
+
+function handlePollDelete(poll: Poll) {
+  confirmDialog.value = {
+    title: 'Delete Poll',
+    message: `Are you sure you want to delete the poll "${poll.question}"? Its votes are deleted too. This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+    onConfirm: async () => {
+      confirmDialog.value = null
+      if (!(await attempt(() => deletePoll(poll, serverId.value), 'Could not delete this poll'))) await refreshPolls()
+    },
   }
 }
 
-// The poll was probably closed meanwhile: show how it is now.
-async function handlePollError(message: string) {
-  toastStore.show(message, 'error')
+// After a refusal: the poll was probably closed or deleted meanwhile.
+async function refreshPolls() {
   if (channelsStore.activeChannelId) await fetchPolls(channelsStore.activeChannelId).catch(() => {})
 }
 
 async function handleCreatePollSubmit(data: { question: string; options: string[] }) {
   if (!channelsStore.activeChannelId || !authStore.user?.id) return
+  const channel = channelsStore.activeChannelId
+  const uid = authStore.user.id
   creatingPoll.value = true
-  try {
-    await createPoll(channelsStore.activeChannelId, data.question, data.options, authStore.user.id)
-  } catch {
-    toastStore.show('Could not create the poll', 'error')
-    return
-  } finally {
-    creatingPoll.value = false
-  }
+  const done = await attempt(() => createPoll(channel, data.question, data.options, uid), 'Could not create the poll')
+  creatingPoll.value = false
+  if (!done) return
   showCreatePoll.value = false
   showPollsPanel.value = true
   showPinnedPanel.value = false
@@ -1113,6 +1148,20 @@ function handleCreateEvent(data: { server_id: string; channel_id: string | null;
 function handleEventRsvp(data: { eventId: string; status: RsvpStatus }) {
   if (!authStore.user?.id) return
   rsvpEvent(data.eventId, authStore.user.id, data.status).catch(() => toastStore.show('Your reply could not be saved', 'error'))
+}
+
+function handleDeleteEvent(event: AppEvent) {
+  confirmDialog.value = {
+    title: 'Delete Event',
+    message: `Are you sure you want to delete the event "${event.title}"? The replies are deleted too. This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+    onConfirm: async () => {
+      confirmDialog.value = null
+      const done = await attempt(() => deleteEvent(event), 'Could not delete this event')
+      if (!done) await fetchEvents(serverId.value).catch(() => {})
+    },
+  }
 }
 
 // ── Context Menus ─────────────────────────────────────────
@@ -1668,9 +1717,10 @@ function onServerHeaderContext(event: MouseEvent) {
             :key="pr.poll.id"
             :poll-result="pr"
             :user-id="authStore.user?.id ?? ''"
-            :can-close="canModerate || pr.poll.created_by === authStore.user?.id"
+            :can-manage="canModerate || pr.poll.created_by === authStore.user?.id"
             @vote="handlePollVote(pr.poll.id, $event)"
             @close="handlePollClose(pr.poll.id)"
+            @delete="handlePollDelete(pr.poll)"
           />
         </div>
       </div>
@@ -1683,11 +1733,11 @@ function onServerHeaderContext(event: MouseEvent) {
         :user-id="authStore.user?.id ?? ''"
         :server-id="serverId"
         :channels="channelsStore.channels"
-        :can-create="canModerate"
+        :can-moderate="canModerate"
         @close="showEventsPanel = false"
         @create="handleCreateEvent"
         @rsvp="handleEventRsvp"
-        @load-rsvps="loadRsvps($event)"
+        @delete="handleDeleteEvent"
       />
 
       <!-- Default member list -->
@@ -1731,7 +1781,7 @@ function onServerHeaderContext(event: MouseEvent) {
   <CreateChannelDialog
     v-if="showCreateChannel"
     :categories="categoriesStore.categories"
-    @create="(name, catId) => { createChannel(serverId, name, undefined, catId); showCreateChannel = false }"
+    @create="handleCreateChannel"
     @close="showCreateChannel = false"
   />
 
@@ -1768,7 +1818,7 @@ function onServerHeaderContext(event: MouseEvent) {
     :slowmode-seconds="editChannelSlowmode"
     :channel-id="editChannelId ?? undefined"
     :server-id="serverId"
-    @save="async (data) => { if (editChannelId) { await updateChannel(editChannelId, { name: data.name, description: data.description, slowmode_seconds: data.slowmodeSeconds }); showEditChannel = false; toastStore.show('Channel updated', 'success') } }"
+    @save="handleSaveChannel"
     @close="showEditChannel = false"
   />
 

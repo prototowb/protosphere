@@ -210,12 +210,12 @@ INSERT INTO pg_temp.expected_policies VALUES
   ('channel_categories', 'channel_categories_select'), ('channel_categories', 'channel_categories_update'),
   ('channel_role_overrides', 'channel_overrides_delete'), ('channel_role_overrides', 'channel_overrides_insert'),
   ('channel_role_overrides', 'channel_overrides_update'),
-  ('channels', 'channels_delete'), ('channels', 'channels_insert'), ('channels', 'channels_select'), ('channels', 'channels_update'),
+  ('channels', 'channels_select'),
   ('direct_message_members', 'dm_members_insert'), ('direct_message_members', 'dm_members_select'),
   ('direct_messages', 'dm_messages_update'),
   ('members', 'members_select'), ('members', 'members_update'),
   ('message_attachments', 'attachments_member_select'),
-  ('messages', 'messages_delete'), ('messages', 'messages_insert'), ('messages', 'messages_pin_by_moderator'), ('messages', 'messages_select'),
+  ('messages', 'messages_insert'), ('messages', 'messages_select'),
   ('mutes', 'mutes_delete'), ('mutes', 'mutes_insert'), ('mutes', 'mutes_update'),
   ('profiles', 'registration moderators can update account_status'),
   ('reactions', 'reactions_insert'), ('reactions', 'reactions_select'),
@@ -230,15 +230,15 @@ CREATE VIEW pg_temp.actual_policies AS
   JOIN pg_proc f ON f.oid = d.refobjid
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
     AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')
-    AND pc.relname <> 'boards' AND pc.relname !~ '^(forum|poll|event)' AND po.polname NOT IN ('servers_select', 'space_invite_codes_select', 'user_roles_insert');  -- 065, 066, 068 and 072, newer than this suite
-SELECT pg_temp.check('the 37 expected policies call the five helpers, no more, no fewer', $q$
+    AND pc.relname <> 'boards' AND pc.relname !~ '^(forum|poll|event)' AND po.polname NOT IN ('servers_select', 'space_invite_codes_select', 'user_roles_insert');  -- 065, 066, 068 and 072, newer than this suite; 073 moved five policies to its own helpers
+SELECT pg_temp.check('the 32 expected policies call the five helpers, no more, no fewer', $q$
   NOT EXISTS (SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies EXCEPT SELECT tbl, pol FROM pg_temp.actual_policies)
   AND NOT EXISTS (SELECT tbl, pol FROM pg_temp.actual_policies EXCEPT SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies)
-  AND (SELECT count(*) FROM pg_temp.actual_policies) = 37$q$);
-SELECT pg_temp.check('40 policy -> helper dependencies', $q$(SELECT count(*) FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
+  AND (SELECT count(*) FROM pg_temp.actual_policies) = 32$q$);
+SELECT pg_temp.check('34 policy -> helper dependencies', $q$(SELECT count(*) FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
   JOIN pg_policy po ON po.oid = d.objid JOIN pg_class pc ON pc.oid = po.polrelid AND pc.relname <> 'boards' AND pc.relname !~ '^(forum|poll|event)' AND po.polname NOT IN ('servers_select', 'space_invite_codes_select', 'user_roles_insert')
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
-    AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')) = 40$q$);
+    AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')) = 34$q$);
 SELECT pg_temp.check('nothing but policies depends on the helpers', $q$NOT EXISTS (SELECT 1 FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
   WHERE d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace AND d.classid <> 'pg_policy'::regclass
     AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator'))$q$);
@@ -307,8 +307,8 @@ SELECT pg_temp.check('anon reads of helper-gated tables: empty, no error', $q$
   + (SELECT count(*) FROM direct_message_members) + (SELECT count(*) FROM automod_rules)
   + (SELECT count(*) FROM audit_log WHERE server_id IS NOT NULL) + (SELECT count(*) FROM reports WHERE server_id IS NOT NULL)
   + (SELECT count(*) FROM mutes) + (SELECT count(*) FROM channel_role_overrides) = 0$q$);
-SELECT pg_temp.expect_none('anon channel update: no rows, no error',
-  format($q$UPDATE channels SET name = name WHERE id = %L$q$, current_setting('t.c')));
+SELECT pg_temp.expect_error('anon channel update: refused (073)',
+  format($q$UPDATE channels SET name = name WHERE id = %L$q$, current_setting('t.c')), '42501');
 
 -- ── A: member, admin, permission holder, registration moderator ────────────
 RESET ROLE;

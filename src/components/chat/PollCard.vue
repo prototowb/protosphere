@@ -4,12 +4,13 @@ import type { PollWithResults } from '@/lib/types'
 const props = defineProps<{
   pollResult: PollWithResults
   userId: string
-  canClose: boolean
+  canManage: boolean
 }>()
 
 const emit = defineEmits<{
   vote: [optionId: string]
   close: []
+  delete: []
 }>()
 
 function votePercent(voteCount: number): number {
@@ -59,13 +60,10 @@ function votePercent(voteCount: number): number {
     <!-- Footer -->
     <div class="flex items-center justify-between text-xs text-text-muted">
       <span>{{ pollResult.total_votes }} {{ pollResult.total_votes === 1 ? 'vote' : 'votes' }}</span>
-      <button
-        v-if="canClose && !pollResult.poll.closed_at"
-        @click="emit('close')"
-        class="hover:text-text-secondary"
-      >
-        Close poll
-      </button>
+      <span v-if="canManage" class="flex gap-3">
+        <button v-if="!pollResult.poll.closed_at" @click="emit('close')" class="hover:text-text-secondary">Close poll</button>
+        <button @click="emit('delete')" class="hover:text-danger">Delete poll</button>
+      </span>
     </div>
   </div>
 </template>
