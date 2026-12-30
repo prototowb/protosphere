@@ -364,6 +364,7 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
       it('delete removes the channel', async () => {
         const ch = await b.channels.create({ server_id: serverId, name: 'delete-me' })
         await b.channels.delete(ch.id)
+        await expect(b.channels.delete(ch.id)).rejects.toThrow()
         await expect(b.channels.get(ch.id)).rejects.toThrow()
       })
     })
@@ -447,6 +448,47 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         await b.roles.removeRole(guestId, role.id)
         expect(await names()).not.toContain('Publisher')
         await expect(b.roles.removeRole(guestId, role.id)).rejects.toThrow()
+      })
+    })
+
+    // ── polls and events ────────────────────────────────────────────────────
+
+    describe('polls and events', () => {
+      let b: Backend, me: string, spaceId: string, channelId: string
+
+      beforeEach(async () => {
+        b = getBackend()
+        await b.auth.register('me@b.com', 'pass', 'me')
+        me = (await b.profiles.getByUsername('me')).id
+        spaceId = (await b.servers.create({ name: 'Polls' }, me)).id
+        channelId = (await b.channels.list(spaceId))[0]!.id
+      })
+
+      it('the list of polls says what each person voted for', async () => {
+        const poll = await b.polls.create(channelId, 'Tea?', ['yes', 'no'], me)
+        await b.polls.vote(poll.id, poll.options[0]!.id, me)
+        await b.polls.vote(poll.id, poll.options[1]!.id, me)
+        expect((await b.polls.listByChannel(channelId, me))[0]).toMatchObject({ myVote: poll.options[1]!.id, total_votes: 1 })
+        expect((await b.polls.listByChannel(channelId, 'somebody-else'))[0]).toMatchObject({ myVote: null, total_votes: 1 })
+      })
+
+      it('deletes a poll with its votes, and only one that is there', async () => {
+        const [gone, kept] = [await b.polls.create(channelId, 'a', ['1', '2'], me), await b.polls.create(channelId, 'b', ['1', '2'], me)]
+        await b.polls.delete(gone.id)
+        expect((await b.polls.listByChannel(channelId, me)).map((p) => [p.poll.id, p.options.length])).toEqual([[kept.id, 2]])
+        await expect(b.polls.delete(gone.id)).rejects.toThrow()
+      })
+
+      it('lists the replies of several events, and deletes an event with them', async () => {
+        const event = (title: string) => b.events.create({ server_id: spaceId, title, start_at: '2027-01-01T00:00:00Z', created_by: me })
+        const [one, two] = [await event('one'), await event('two')]
+        for (const e of [one, two]) await b.events.rsvp(e.id, me, 'going')
+        const replies = async () => (await b.events.getRsvps([one.id, two.id])).map((r) => r.event_id).sort()
+        expect(await replies()).toEqual([one.id, two.id].sort())
+        await b.events.delete(one.id)
+        expect((await b.events.list(spaceId)).map((e) => e.title)).toEqual(['two'])
+        expect(await replies()).toEqual([two.id])
+        await expect(b.events.delete(one.id)).rejects.toThrow()
       })
     })
 
@@ -542,6 +584,7 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
       it('delete removes the message', async () => {
         const msg = await b.messages.send(channelId, ownerId, 'delete me')
         await b.messages.delete(msg.id)
+        await expect(b.messages.delete(msg.id)).rejects.toThrow()
         const { messages } = await b.messages.list(channelId)
         expect(messages.find((m) => m.id === msg.id)).toBeUndefined()
       })

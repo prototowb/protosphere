@@ -218,13 +218,15 @@ export type AuditLogAction =
   | 'mute.remove'
   | 'board.hide'
   | 'board.restore'
+  | 'poll.delete'
+  | 'event.delete'
 
 export interface AuditLog {
   id: string
   server_id: string | null
   actor_id: string
   action: AuditLogAction
-  target_type: 'member' | 'message' | 'channel' | 'role' | 'server' | 'board'
+  target_type: 'member' | 'message' | 'channel' | 'role' | 'server' | 'board' | 'poll' | 'event'
   target_id: string
   details: Record<string, unknown>
   created_at: string

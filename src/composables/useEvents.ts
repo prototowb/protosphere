@@ -1,8 +1,10 @@
 import { ref } from 'vue'
 import { backend } from '@/lib/backend'
+import { useAuthStore } from '@/stores/auth'
 import type { AppEvent, EventRsvp, RsvpStatus } from '@/lib/types'
 
 export function useEvents() {
+  const authStore = useAuthStore()
   const events = ref<AppEvent[]>([])
   const rsvpsByEvent = ref<Record<string, EventRsvp[]>>({})
   const loading = ref(false)
@@ -10,7 +12,11 @@ export function useEvents() {
   async function fetchEvents(serverId: string) {
     loading.value = true
     try {
-      events.value = await backend.events.list(serverId)
+      const list = await backend.events.list(serverId)
+      const rsvps: Record<string, EventRsvp[]> = Object.fromEntries(list.map((e) => [e.id, []]))
+      for (const r of await backend.events.getRsvps(list.map((e) => e.id))) rsvps[r.event_id]?.push(r)
+      rsvpsByEvent.value = rsvps
+      events.value = list
     } finally {
       loading.value = false
     }
@@ -31,9 +37,13 @@ export function useEvents() {
     rsvpsByEvent.value[eventId] = list
   }
 
-  async function loadRsvps(eventId: string) {
-    rsvpsByEvent.value[eventId] = await backend.events.getRsvps(eventId)
+  async function deleteEvent(event: AppEvent) {
+    await backend.events.delete(event.id)
+    events.value = events.value.filter((e) => e.id !== event.id)
+    if (authStore.user?.id) {
+      backend.audit_log.log(event.server_id, authStore.user.id, 'event.delete', 'event', event.id, { name: event.title }).catch(() => {})
+    }
   }
 
-  return { events, rsvpsByEvent, loading, fetchEvents, createEvent, rsvp, loadRsvps }
+  return { events, rsvpsByEvent, loading, fetchEvents, createEvent, rsvp, deleteEvent }
 }

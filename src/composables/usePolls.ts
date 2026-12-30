@@ -1,12 +1,14 @@
 import { ref } from 'vue'
 import { backend } from '@/lib/backend'
-import type { PollWithResults } from '@/lib/types'
+import { useAuthStore } from '@/stores/auth'
+import type { Poll, PollWithResults } from '@/lib/types'
 
 export function usePolls() {
+  const authStore = useAuthStore()
   const polls = ref<PollWithResults[]>([])
 
   async function fetchPolls(channelId: string) {
-    polls.value = await backend.polls.listByChannel(channelId)
+    polls.value = await backend.polls.listByChannel(channelId, authStore.user?.id ?? '')
   }
 
   async function createPoll(channelId: string, question: string, options: string[], createdBy: string) {
@@ -26,5 +28,13 @@ export function usePolls() {
     await fetchPolls(channelId)
   }
 
-  return { polls, fetchPolls, createPoll, vote, closePoll }
+  async function deletePoll(poll: Poll, serverId: string) {
+    await backend.polls.delete(poll.id)
+    polls.value = polls.value.filter((p) => p.poll.id !== poll.id)
+    if (authStore.user?.id) {
+      backend.audit_log.log(serverId, authStore.user.id, 'poll.delete', 'poll', poll.id, { name: poll.question }).catch(() => {})
+    }
+  }
+
+  return { polls, fetchPolls, createPoll, vote, closePoll, deletePoll }
 }

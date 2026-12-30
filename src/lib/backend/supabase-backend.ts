@@ -377,8 +377,9 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async delete(id) {
-        const { error } = await client.from('channels').delete().eq('id', id)
+        const { count, error } = await client.from('channels').delete({ count: 'exact' }).eq('id', id)
         if (error) throw error
+        if (!count) throw new Error("You can't delete this channel")
       },
     },
 
@@ -504,8 +505,9 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async delete(id: string) {
-        const { error } = await client.from('messages').delete().eq('id', id)
+        const { count, error } = await client.from('messages').delete({ count: 'exact' }).eq('id', id)
         if (error) throw error
+        if (!count) throw new Error("You can't delete this message")
       },
 
       async pin(id: string) {
@@ -1305,23 +1307,31 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         return data as Poll
       },
 
-      async listByChannel(channelId) {
+      async delete(pollId) {
+        const { count, error } = await client.from('polls').delete({ count: 'exact' }).eq('id', pollId)
+        if (error) throw error
+        if (!count) throw new Error("You can't delete this poll")
+      },
+
+      async listByChannel(channelId, userId) {
         const { data: polls, error: pe } = await client
           .from('polls').select('*').eq('channel_id', channelId).order('created_at')
         if (pe) throw pe
         const pollIds = (polls as Poll[]).map((p) => p.id)
         if (pollIds.length === 0) return []
-        const [{ data: options }, { data: votes }] = await Promise.all([
+        const [{ data: options, error: oe }, { data: votes, error: ve }] = await Promise.all([
           client.from('poll_options').select('*').in('poll_id', pollIds).order('position'),
           client.from('poll_votes').select('*').in('poll_id', pollIds),
         ])
+        if (oe) throw oe
+        if (ve) throw ve
         return (polls as Poll[]).map((poll) => {
           const pollOptions = (options as PollOption[]).filter((o) => o.poll_id === poll.id)
           const pollVotes = (votes as PollVote[]).filter((v) => v.poll_id === poll.id)
           return {
             poll,
             options: pollOptions.map((o) => ({ ...o, vote_count: pollVotes.filter((v) => v.option_id === o.id).length })),
-            myVote: null,
+            myVote: pollVotes.find((v) => v.user_id === userId)?.option_id ?? null,
             total_votes: pollVotes.length,
           }
         })
@@ -1351,10 +1361,17 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         return data as EventRsvp
       },
 
-      async getRsvps(eventId) {
-        const { data, error } = await client.from('event_rsvps').select('*').eq('event_id', eventId)
+      async getRsvps(eventIds) {
+        if (eventIds.length === 0) return []
+        const { data, error } = await client.from('event_rsvps').select('*').in('event_id', eventIds)
         if (error) throw error
         return data as EventRsvp[]
+      },
+
+      async delete(eventId) {
+        const { count, error } = await client.from('events').delete({ count: 'exact' }).eq('id', eventId)
+        if (error) throw error
+        if (!count) throw new Error("You can't delete this event")
       },
     },
 

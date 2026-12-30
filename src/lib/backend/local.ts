@@ -507,9 +507,10 @@ export function createLocalBackend(): Backend {
       },
 
       async delete(id) {
-        let channels = readJson<Channel[]>(KEYS.channels, [])
-        channels = channels.filter((c) => c.id !== id)
-        writeJson(KEYS.channels, channels)
+        const channels = readJson<Channel[]>(KEYS.channels, [])
+        const kept = channels.filter((c) => c.id !== id)
+        if (kept.length === channels.length) throw new Error("You can't delete this channel")
+        writeJson(KEYS.channels, kept)
       },
     },
 
@@ -672,9 +673,10 @@ export function createLocalBackend(): Backend {
       },
 
       async delete(id: string) {
-        let messages = readJson<Message[]>(KEYS.messages, [])
-        messages = messages.filter((m) => m.id !== id)
-        writeJson(KEYS.messages, messages)
+        const messages = readJson<Message[]>(KEYS.messages, [])
+        const kept = messages.filter((m) => m.id !== id)
+        if (kept.length === messages.length) throw new Error("You can't delete this message")
+        writeJson(KEYS.messages, kept)
       },
 
       async pin(id: string) {
@@ -1651,7 +1653,16 @@ export function createLocalBackend(): Backend {
         return poll
       },
 
-      async listByChannel(channelId) {
+      async delete(pollId) {
+        const polls = readJson<Poll[]>(KEYS.polls, [])
+        const kept = polls.filter((p) => p.id !== pollId)
+        if (kept.length === polls.length) throw new Error("You can't delete this poll")
+        writeJson(KEYS.polls, kept)
+        writeJson(KEYS.poll_options, readJson<PollOption[]>(KEYS.poll_options, []).filter((o) => o.poll_id !== pollId))
+        writeJson(KEYS.poll_votes, readJson<PollVote[]>(KEYS.poll_votes, []).filter((v) => v.poll_id !== pollId))
+      },
+
+      async listByChannel(channelId, userId) {
         const polls = readJson<Poll[]>(KEYS.polls, [])
         const allOptions = readJson<PollOption[]>(KEYS.poll_options, [])
         const allVotes = readJson<PollVote[]>(KEYS.poll_votes, [])
@@ -1664,7 +1675,7 @@ export function createLocalBackend(): Backend {
             return {
               poll,
               options: options.map((o) => ({ ...o, vote_count: votes.filter((v) => v.option_id === o.id).length })),
-              myVote: null,
+              myVote: votes.find((v) => v.user_id === userId)?.option_id ?? null,
               total_votes: votes.length,
             }
           })
@@ -1705,9 +1716,17 @@ export function createLocalBackend(): Backend {
         return rsvp
       },
 
-      async getRsvps(eventId) {
+      async getRsvps(eventIds) {
         const rsvps = readJson<EventRsvp[]>(KEYS.event_rsvps, [])
-        return rsvps.filter((r) => r.event_id === eventId)
+        return rsvps.filter((r) => eventIds.includes(r.event_id))
+      },
+
+      async delete(eventId) {
+        const events = readJson<AppEvent[]>(KEYS.events, [])
+        const kept = events.filter((e) => e.id !== eventId)
+        if (kept.length === events.length) throw new Error("You can't delete this event")
+        writeJson(KEYS.events, kept)
+        writeJson(KEYS.event_rsvps, readJson<EventRsvp[]>(KEYS.event_rsvps, []).filter((r) => r.event_id !== eventId))
       },
     },
 

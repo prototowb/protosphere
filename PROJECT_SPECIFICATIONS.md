@@ -716,11 +716,12 @@ CREATE POLICY "messages_insert" ON messages FOR INSERT WITH CHECK (
 
 -- members: join via invite, leave voluntarily
 -- servers: owner can update/delete
--- channels: admin+ can create/update/delete
+-- channels: admin+ or Manage Channels can create/update/delete (073)
 -- reactions: members can add/remove own
 -- bans: admin+ or Ban Members can insert, admin+ can delete
 -- roles, user_roles: Manage Roles, up to the permissions people hold themselves (071)
 -- polls, votes, replies to events: members of the space; events: moderators (072)
+-- messages: authors change the text; moderators and Manage Messages pin and delete (073)
 ```
 
 ---
