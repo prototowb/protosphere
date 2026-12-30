@@ -205,7 +205,7 @@ INSERT INTO pg_temp.expected_policies VALUES
   ('audit_log', 'audit_log_select'),
   ('automod_rules', 'automod_rules_delete'), ('automod_rules', 'automod_rules_insert'),
   ('automod_rules', 'automod_rules_select'), ('automod_rules', 'automod_rules_update'),
-  ('bans', 'bans_delete'), ('bans', 'bans_insert'), ('bans', 'bans_select'),
+  ('bans', 'bans_delete'), ('bans', 'bans_select'),
   ('channel_categories', 'channel_categories_delete'), ('channel_categories', 'channel_categories_insert'),
   ('channel_categories', 'channel_categories_select'), ('channel_categories', 'channel_categories_update'),
   ('channel_role_overrides', 'channel_overrides_delete'), ('channel_role_overrides', 'channel_overrides_insert'),
@@ -233,10 +233,10 @@ CREATE VIEW pg_temp.actual_policies AS
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace
     AND f.proname IN ('is_server_member', 'has_role_or_above', 'is_dm_member', 'user_has_permission', 'is_registration_moderator')
     AND pc.relname <> 'boards' AND pc.relname NOT LIKE 'forum%' AND po.polname NOT IN ('servers_select', 'space_invite_codes_select');  -- 065, 066 and 068, newer than this suite
-SELECT pg_temp.check('the 44 expected policies call the five helpers, no more, no fewer', $q$
+SELECT pg_temp.check('the 43 expected policies call the five helpers, no more, no fewer', $q$
   NOT EXISTS (SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies EXCEPT SELECT tbl, pol FROM pg_temp.actual_policies)
   AND NOT EXISTS (SELECT tbl, pol FROM pg_temp.actual_policies EXCEPT SELECT 'public.' || tbl, pol FROM pg_temp.expected_policies)
-  AND (SELECT count(*) FROM pg_temp.actual_policies) = 44$q$);
+  AND (SELECT count(*) FROM pg_temp.actual_policies) = 43$q$);
 SELECT pg_temp.check('46 policy -> helper dependencies', $q$(SELECT count(*) FROM pg_depend d JOIN pg_proc f ON f.oid = d.refobjid
   JOIN pg_policy po ON po.oid = d.objid JOIN pg_class pc ON pc.oid = po.polrelid AND pc.relname <> 'boards' AND pc.relname NOT LIKE 'forum%' AND po.polname NOT IN ('servers_select', 'space_invite_codes_select')
   WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass AND f.pronamespace = 'private'::regnamespace

@@ -415,6 +415,45 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
       })
     })
 
+    // ── bans ────────────────────────────────────────────────────────────────
+
+    describe('bans', () => {
+      let b: Backend
+      const id: Record<string, string> = {}
+
+      beforeEach(async () => {
+        b = getBackend()
+        for (const name of ['guest', 'admin', 'owner']) {
+          await b.auth.register(`${name}@b.com`, 'pass', name)
+          id[name] = (await b.profiles.getByUsername(name)).id
+        }
+        id.space = (await b.servers.create({ name: 'Bans' }, id.owner!)).id
+        for (const name of ['guest', 'admin']) await b.members.join(id.space, id[name]!)
+        await b.members.updateRole(id.space, id.admin!, 'admin')
+      })
+
+      const names = async () => (await b.members.list(id.space!)).map((m) => m.profile.username).sort()
+
+      it('ends the membership and keeps the person out until the ban is lifted', async () => {
+        await b.bans.add(id.space!, id.guest!, id.admin!, 'spam')
+        expect(await names()).toEqual(['admin', 'owner'])
+        expect(await b.bans.list(id.space!)).toMatchObject([{ user_id: id.guest, banned_by: id.admin, reason: 'spam' }])
+        await expect(b.members.join(id.space!, id.guest!)).rejects.toThrow()
+        await b.bans.remove(id.space!, id.guest!)
+        await b.members.join(id.space!, id.guest!)
+        expect(await names()).toEqual(['admin', 'guest', 'owner'])
+      })
+
+      it('nobody bans the owner or themselves, only the owner bans an admin', async () => {
+        for (const [target, by] of [['owner', 'admin'], ['admin', 'admin'], ['owner', 'owner']]) {
+          await expect(b.bans.add(id.space!, id[target!]!, id[by!]!)).rejects.toThrow()
+        }
+        expect(await names()).toEqual(['admin', 'guest', 'owner'])
+        await b.bans.add(id.space!, id.admin!, id.owner!)
+        expect(await names()).toEqual(['guest', 'owner'])
+      })
+    })
+
     // ── messages ──────────────────────────────────────────────────────────────
 
     describe('messages', () => {

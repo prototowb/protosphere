@@ -174,3 +174,17 @@ export function legacyRoleToPermissions(role: string): PermissionBits {
     default:          return MEMBER_PERMISSIONS
   }
 }
+
+/**
+ * Whether somebody may remove or ban a member or change their role: never
+ * themselves or the space's owner, and people who may ban are for the owner
+ * only. The database has the last word (migration 070), also about custom roles.
+ */
+export function canActOnMember(
+  ownerId: string | undefined,
+  actorId: string | undefined,
+  target: { user_id: string; role: string },
+): boolean {
+  if (!ownerId || target.user_id === actorId || target.user_id === ownerId) return false
+  return actorId === ownerId || !hasPermission(legacyRoleToPermissions(target.role), Permission.BAN_MEMBERS)
+}
