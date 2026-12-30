@@ -147,19 +147,18 @@ export function deserializePermissions(value: string | number): PermissionBits {
 }
 
 /**
- * Compute a user's effective permissions from their assigned roles,
- * falling back to the legacy role string if no custom roles are present.
+ * Compute a user's effective permissions from their assigned roles and their
+ * base role. Moderators, admins and owners keep the permissions of the base
+ * role whatever custom roles they have; a member's custom roles replace it.
  * Pure domain logic — no Vue/Pinia dependencies.
  */
 export function resolveEffectivePermissions(
   userRoles: { permissions: string }[],
   legacyRole?: string,
 ): PermissionBits {
-  if (userRoles.length > 0) {
-    return computePermissions(userRoles.map((r) => deserializePermissions(r.permissions)))
-  }
-  if (legacyRole) return legacyRoleToPermissions(legacyRole)
-  return 0n
+  const bits = userRoles.map((r) => deserializePermissions(r.permissions))
+  if (legacyRole && (legacyRole !== 'member' || bits.length === 0)) bits.push(legacyRoleToPermissions(legacyRole))
+  return computePermissions(bits)
 }
 
 /**
@@ -187,4 +186,44 @@ export function canActOnMember(
 ): boolean {
   if (!ownerId || target.user_id === actorId || target.user_id === ownerId) return false
   return actorId === ownerId || !hasPermission(legacyRoleToPermissions(target.role), Permission.BAN_MEMBERS)
+}
+
+/**
+ * Whether somebody who may kick can remove this member: admins as in
+ * canActOnMember, everybody else plain members only. The database (migration
+ * 071) also protects members whose custom roles give them more.
+ */
+export function canKickMember(
+  ownerId: string | undefined,
+  actor: { user_id: string; role: string } | undefined,
+  target: { user_id: string; role: string },
+): boolean {
+  if (!actor || !canActOnMember(ownerId, actor.user_id, target)) return false
+  return target.role === 'member' || hasPermission(legacyRoleToPermissions(actor.role), Permission.BAN_MEMBERS)
+}
+
+/**
+ * What somebody's custom roles allow them to hand out: what every member has
+ * and what they hold; nothing without "Manage Roles". Same as the database
+ * (migration 071), where the base role doesn't count.
+ */
+export function grantablePermissions(userRoles: { permissions: string }[], isOwner: boolean): PermissionBits {
+  const held = isOwner ? Permission.ADMINISTRATOR : resolveEffectivePermissions(userRoles)
+  if (!hasPermission(held, Permission.MANAGE_ROLES)) return 0n
+  return held | MEMBER_PERMISSIONS
+}
+
+/**
+ * Whether somebody may change or delete a role: only with permissions they can
+ * hand out. System roles and roles that allow banning are for the owner only.
+ */
+export function canChangeRole(
+  grantable: PermissionBits,
+  isOwner: boolean,
+  role: { permissions: string; is_system: boolean },
+): boolean {
+  if (isOwner) return true
+  const bits = deserializePermissions(role.permissions)
+  if (role.is_system || grantable === 0n || hasPermission(bits, Permission.BAN_MEMBERS)) return false
+  return hasPermission(grantable, Permission.ADMINISTRATOR) || (bits & ~grantable) === 0n
 }

@@ -260,7 +260,7 @@ Admin:      ADMINISTRATOR (bypasses all checks)
 |-------|--------|--------|--------|--------|
 | `profiles` | Accounts; signed out only id, username, display name and picture | Via auth trigger | Own profile only | — |
 | `messages` | Space members | Non-banned members (own author_id) | Own messages | Own or mod+ |
-| `members` | Space members | Public spaces directly, others through `join_space(code)` | Role changes (admin+, see 070) | Leave, or admin+ (see 070) |
+| `members` | Space members | Public spaces directly, others through `join_space(code)` | Role and nickname (admin+, see 070) | Leave, or kick (see 071) |
 | `servers` | Public or members | Authenticated | Owner only | Owner only |
 | `channels` | Space members | Admin+ | Admin+ | Admin+ |
 | `reactions` | Space members | Members (own) | — | Own only |
@@ -300,8 +300,17 @@ A new function is closed until its migration opens it. In `public` only `service
 ### Banning, removing and changing members (migration 070)
 
 - **Who may ban:** the space's owner, admins, and roles with Ban Members (`private.can_ban`).
-- **Whom:** nobody can act on themselves or on the space's owner, and people who may ban are for the owner only (`private.can_act_on_member`). The same holds for removing a member and changing a member's role, which need an admin. The app hides the buttons with `canActOnMember` (`src/lib/permissions.ts`).
+- **Whom:** nobody can act on themselves or on the space's owner, and people who may ban are for the owner only (`private.can_act_on_member`). The same holds for removing a member (071) and for changing a member's role, which needs an admin. The app hides the buttons with `canActOnMember` (`src/lib/permissions.ts`).
 - **A ban ends the membership**, and with it the roles: a trigger on `bans`. The app only adds the ban.
+
+### Roles and kicking (migration 071)
+
+- **Handing out:** with Manage Roles, people create, change and give roles whose permissions they hold themselves through their roles (`private.can_grant`). What every member has always counts; the base role doesn't. The space's owner and administrators hold everything. Only the owner makes system roles.
+- **Taking away:** the same. System roles, roles that allow banning, and the roles of people who may ban are for the owner only (`private.can_change_role`, `can_act_on_member`).
+- **Kicking** (`private.can_kick`): admins as described for 070. Moderators and roles with Kick Members remove plain members: base role member, and no role that gives them more than every member has.
+- **Memberships:** `authenticated` may update only `role` and `nickname`. Only the owner gives the base role `owner`. **A new column of `members` that the app changes needs its own `GRANT`.**
+- **In the app:** `canKickMember`, `grantablePermissions` and `canChangeRole` in `src/lib/permissions.ts` follow these rules. Moderators and above keep the buttons of their base role next to custom roles. Muting and categories count custom roles only (`checkRoles` in `usePermissions`), as in the database.
+- **A refused delete is no error for the API**, it just finds no row. `members.kick` and `roles.delete` therefore count the rows and fail if there are none.
 
 ### Profiles without an account (migration 069)
 

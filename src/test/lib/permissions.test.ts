@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   canActOnMember,
+  canChangeRole,
+  canKickMember,
+  grantablePermissions,
   Permission,
   PermissionPresets,
   hasPermission,
@@ -186,11 +189,16 @@ describe('resolveEffectivePermissions', () => {
     expect(resolveEffectivePermissions([])).toBe(0n)
   })
 
-  it('custom roles take priority over legacyRole', () => {
-    const memberBits = serializePermissions(Permission.VIEW_CHANNEL)
-    const bits = resolveEffectivePermissions([{ permissions: memberBits }], 'owner')
-    expect(hasPermission(bits, Permission.MANAGE_SPACE)).toBe(false)
-    expect(hasPermission(bits, Permission.VIEW_CHANNEL)).toBe(true)
+  it('keeps the base role of moderators and above next to custom roles', () => {
+    const member = [{ permissions: serializePermissions(PermissionPresets.MEMBER) }]
+    expect(resolveEffectivePermissions(member, 'moderator')).toBe(PermissionPresets.MODERATOR)
+    expect(resolveEffectivePermissions(member, 'admin')).toBe(PermissionPresets.ADMIN)
+    expect(hasPermission(resolveEffectivePermissions(member, 'owner'), Permission.MANAGE_SPACE)).toBe(true)
+  })
+
+  it("replaces a member's base role with their custom roles", () => {
+    const roles = [{ permissions: serializePermissions(Permission.VIEW_CHANNEL) }]
+    expect(resolveEffectivePermissions(roles, 'member')).toBe(Permission.VIEW_CHANNEL)
   })
 })
 
@@ -234,5 +242,55 @@ describe('canActOnMember', () => {
 
   it('allows nothing before the space is loaded', () => {
     expect(canActOnMember(undefined, 'actor', as('member'))).toBe(false)
+  })
+})
+
+describe('canKickMember', () => {
+  const as = (role: string, user_id = role) => ({ user_id, role })
+  const targets = (actor: ReturnType<typeof as>) =>
+    ['member', 'moderator', 'admin', 'owner'].filter((role) => canKickMember('owner', actor, as(role)))
+
+  it('moderators and members with "Kick Members" remove plain members', () => {
+    expect(targets(as('moderator', 'actor'))).toEqual(['member'])
+    expect(targets(as('member', 'actor'))).toEqual(['member'])
+  })
+
+  it('admins also remove moderators, the owner everybody else', () => {
+    expect(targets(as('admin', 'actor'))).toEqual(['member', 'moderator'])
+    expect(targets(as('owner'))).toEqual(['member', 'moderator', 'admin'])
+  })
+
+  it('nobody removes themselves, and nothing works before the members are loaded', () => {
+    expect(canKickMember('owner', as('member', 'actor'), as('member', 'actor'))).toBe(false)
+    expect(canKickMember('owner', undefined, as('member'))).toBe(false)
+  })
+})
+
+describe('handing out and changing roles', () => {
+  const role = (bits: bigint, is_system = false) => ({ permissions: serializePermissions(bits), is_system })
+  const { MANAGE_ROLES, MANAGE_MESSAGES, KICK_MEMBERS, BAN_MEMBERS, ADMINISTRATOR, SEND_MESSAGES } = Permission
+
+  it('needs "Manage Roles" and covers what the person holds and what every member has', () => {
+    expect(grantablePermissions([role(KICK_MEMBERS)], false)).toBe(0n)
+    const bits = grantablePermissions([role(MANAGE_ROLES), role(KICK_MEMBERS)], false)
+    expect([MANAGE_ROLES, KICK_MEMBERS, SEND_MESSAGES].every((p) => hasPermission(bits, p))).toBe(true)
+    expect([MANAGE_MESSAGES, BAN_MEMBERS, ADMINISTRATOR].some((p) => hasPermission(bits, p))).toBe(false)
+    expect(hasPermission(grantablePermissions([], true), ADMINISTRATOR)).toBe(true)
+  })
+
+  it('a role can be changed only if everything in it can be handed out', () => {
+    const bits = grantablePermissions([role(MANAGE_ROLES | KICK_MEMBERS)], false)
+    expect(canChangeRole(bits, false, role(KICK_MEMBERS | SEND_MESSAGES))).toBe(true)
+    expect(canChangeRole(bits, false, role(KICK_MEMBERS | MANAGE_MESSAGES))).toBe(false)
+    expect(canChangeRole(0n, false, role(0n))).toBe(false)
+  })
+
+  it('system roles and roles that allow banning are for the owner, also for administrators', () => {
+    const bits = grantablePermissions([role(ADMINISTRATOR)], false)
+    expect(canChangeRole(bits, false, role(MANAGE_MESSAGES))).toBe(true)
+    for (const r of [role(0n, true), role(BAN_MEMBERS), role(ADMINISTRATOR)]) {
+      expect(canChangeRole(bits, false, r)).toBe(false)
+      expect(canChangeRole(bits, true, r)).toBe(true)
+    }
   })
 })

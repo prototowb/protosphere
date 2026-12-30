@@ -12,7 +12,7 @@ import {
  * Provides permission checks for the current user in a given space.
  *
  * @param serverId    - reactive ref to the current server/space ID
- * @param memberRole  - optional legacy role string (fallback when no custom roles assigned)
+ * @param memberRole  - optional base role; moderators, admins and owners keep its permissions
  */
 export function usePermissions(
   serverId: Ref<string | undefined>,
@@ -45,5 +45,15 @@ export function usePermissions(
     return hasPermission(resolvedPermissions.value, permission)
   }
 
-  return { can, check, resolvedPermissions }
+  /**
+   * Like check(), but from custom roles only: some database rules (muting,
+   * categories) don't count the base role.
+   */
+  function checkRoles(permission: PermissionBits): boolean {
+    const uid = authStore.user?.id
+    if (!uid || !serverId.value) return false
+    return hasPermission(resolveEffectivePermissions(rolesStore.getUserRoles(serverId.value, uid)), permission)
+  }
+
+  return { can, check, checkRoles, resolvedPermissions }
 }

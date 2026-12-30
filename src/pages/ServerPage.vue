@@ -52,7 +52,7 @@ import { useMutes } from '@/composables/useMutes'
 import { useMutesStore } from '@/stores/mutes'
 import { usePolls } from '@/composables/usePolls'
 import { useEvents } from '@/composables/useEvents'
-import { canActOnMember, Permission } from '@/lib/permissions'
+import { canActOnMember, canKickMember, Permission } from '@/lib/permissions'
 import { checkAutomod } from '@/lib/automod'
 import { expandShortcodes } from '@/lib/emojiNames'
 import { backend, isLocalMode } from '@/lib/backend'
@@ -439,14 +439,15 @@ const memberRoleGroups = computed((): RoleGroup[] => {
 const myMember = computed(() => members.value.find((m) => m.user_id === authStore.user?.id))
 const myRole = computed(() => myMember.value?.role ?? 'member')
 
-const { can, check } = usePermissions(serverId, myRole)
+const { can, check, checkRoles } = usePermissions(serverId, myRole)
 
-// Create/delete channels, categories
+// Create/delete channels
 const canManageChannels = can(Permission.MANAGE_CHANNELS)
+// Create/rename/delete categories
+const canManageCategories = computed(() => checkRoles(Permission.MANAGE_SPACE))
 // Delete others' messages, pin/unpin
 const canModerate = can(Permission.MANAGE_MESSAGES)
-// Kick / ban members
-const canKick = can(Permission.KICK_MEMBERS)
+// Ban members; for kicking see canKick()
 const canBan = can(Permission.BAN_MEMBERS)
 
 const messages = computed((): (Message & { profile: Profile })[] => {
@@ -705,7 +706,7 @@ function cancelCategoryRename() {
 
 function onCategoryContext(event: MouseEvent, cat: ChannelCategory) {
   contextMenuStore.show(event, categoryContextItems(cat, {
-    canManage: canManageChannels.value,
+    canManage: canManageCategories.value,
     isCollapsed: collapsedCategories.value.has(cat.id),
     onToggleCollapse: () => toggleCategory(cat.id),
     onRename: () => startCategoryRename(cat.id),
@@ -862,6 +863,10 @@ function canActOn(target: Member) {
   return canActOnMember(currentServer.value?.owner_id, authStore.user?.id, target)
 }
 
+function canKick(target: Member) {
+  return check(Permission.KICK_MEMBERS) && canKickMember(currentServer.value?.owner_id, myMember.value, target)
+}
+
 async function handleRoleChange(userId: string, role: MemberRole) {
   await updateRole(serverId.value, userId, role)
   if (selectedMember.value?.user_id === userId) {
@@ -878,7 +883,12 @@ function handleKick(userId: string) {
     danger: true,
     onConfirm: async () => {
       confirmDialog.value = null
-      await kickMember(serverId.value, userId)
+      try {
+        await kickMember(serverId.value, userId)
+      } catch {
+        toastStore.show('Could not kick this member', 'error')
+        return
+      }
       await fetchMembers(serverId.value)
       selectedMember.value = null
       toastStore.show('Member kicked', 'success')
@@ -969,7 +979,12 @@ function handleMute(userId: string) {
     inputPlaceholder: 'Reason (optional)',
     onConfirm: async (reason: string) => {
       confirmDialog.value = null
-      await muteMember(serverId.value, userId, reason || '')
+      try {
+        await muteMember(serverId.value, userId, reason || '')
+      } catch {
+        toastStore.show('Could not mute this member', 'error')
+        return
+      }
       toastStore.show('Member muted', 'success')
     },
   }
@@ -1116,9 +1131,9 @@ function onMemberContext(event: MouseEvent, member: Member & { profile: Profile 
       }
     } : undefined,
     onChangeRole: canAct ? (role: MemberRole) => handleRoleChange(member.user_id, role) : undefined,
-    onKick: canAct && check(Permission.KICK_MEMBERS) ? () => handleKick(member.user_id) : undefined,
+    onKick: canKick(member) ? () => handleKick(member.user_id) : undefined,
     onBan: canAct && check(Permission.BAN_MEMBERS) ? () => handleBan(member.user_id) : undefined,
-    onMute: check(Permission.MUTE_MEMBERS) && !isMe ? () => handleMute(member.user_id) : undefined,
+    onMute: checkRoles(Permission.MUTE_MEMBERS) && !isMe ? () => handleMute(member.user_id) : undefined,
     onReport: !isMe ? () => handleReport('user', member.user_id) : undefined,
   }))
 }
@@ -1139,7 +1154,7 @@ function onServerHeaderContext(event: MouseEvent) {
     canManageChannels: canManageChannels.value,
     onInvite: () => { showInvite.value = true },
     onCreateChannel: () => { showCreateChannel.value = true },
-    onCreateCategory: () => { showCreateCategory.value = true },
+    onCreateCategory: canManageCategories.value ? () => { showCreateCategory.value = true } : undefined,
     onServerSettings: () => { router.push(`/servers/${serverId.value}/settings`) },
     onMarkAllRead: () => {
       channelsStore.channels.forEach((c) => markRead(c.id))
@@ -1185,7 +1200,7 @@ function onServerHeaderContext(event: MouseEvent) {
               Create Channel
             </button>
             <button
-              v-if="canManageChannels"
+              v-if="canManageCategories"
               @click="showCreateCategory = true; showServerActions = false"
               class="flex w-full items-center gap-2 rounded px-3 py-2 text-sm text-text-primary hover:bg-bg-hover"
             >
@@ -1305,7 +1320,7 @@ function onServerHeaderContext(event: MouseEvent) {
                 {{ cat.name }}
               </button>
               <button
-                v-if="canManageChannels"
+                v-if="canManageCategories"
                 @click="handleDeleteCategory(cat.id)"
                 class="hidden rounded p-0.5 text-text-muted hover:text-danger group-hover:block"
                 title="Delete category"
@@ -1669,7 +1684,7 @@ function onServerHeaderContext(event: MouseEvent) {
     :status="getEffectiveStatus(selectedMember)"
     :is-self="selectedMember.user_id === authStore.user?.id"
     :can-change-role="check(Permission.MANAGE_ROLES) && canActOn(selectedMember)"
-    :can-kick="canKick && canActOn(selectedMember)"
+    :can-kick="canKick(selectedMember)"
     :can-ban="canBan && canActOn(selectedMember)"
     :is-owner="isOwner"
     @close="selectedMember = null"
