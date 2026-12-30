@@ -342,6 +342,7 @@ A new function is closed until its migration opens it. In `public` only `service
 ### New accounts (migration 074)
 
 - `handle_new_user` makes the profile. The username is the one from the sign-up form; otherwise it is made from the login name at the provider, the full name, or the first part of the email address, in this order. A name that is taken gets `_` and eight characters of the account's id.
+- **The home space** (migration 075): the trigger `profiles_join_home_space` makes a new account a member of `community_settings.home_space_id`, if that space is public and `registration_mode` is `open`. Existing accounts are left alone, and whoever leaves stays out. After the welcome tour the app opens it.
 - **What the sign-up page offers** comes from the Auth settings of the instance (`auth.signInMethods`, `src/lib/signInMethods.ts`): GitHub and Google when they are switched on in Supabase, email and password only if no confirmation mail is needed or `VITE_EMAIL_SIGN_UP=true` says that the instance's own SMTP server works. Signing in with a password is always offered.
 - `/register` keeps `?redirect=` like `/login`, so an invite link leads back to the invite.
 

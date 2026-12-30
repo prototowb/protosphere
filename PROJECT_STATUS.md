@@ -55,6 +55,13 @@ Backend adapter auto-detects mode via `VITE_SUPABASE_URL` env var. Local mode us
 
 ## Active Tickets
 
+### PTSPH-238 — New accounts join the home space
+
+Migration **075**: somebody who creates an account becomes a member of the community's home space, with its roles for new members, if the space is public and registration is open. The app opens it after the welcome tour; before, somebody without an invite link ended on an empty page. The community settings say so next to the home space.
+
+- **Suite** `075_join_home_space.sql`: 11 checks.
+- **On any other database**, 075 can be applied before or after deploying the app.
+
 ### PTSPH-237 — Muting, categories, roles for new members, lifting bans; signing up
 
 Migration **074**: the base roles moderator and admin mute, like roles with "Mute Members", and a mute holds in the database for messages, forum posts, comments and polls. "Manage Categories", "Auto-assign to new members" and "Manage Bans" do what they say. A new account no longer fails when its name is taken or too long, and its username comes from the provider instead of the email address.
