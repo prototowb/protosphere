@@ -60,7 +60,6 @@ export function memberContextItems(
   member: Member & { profile: Profile },
   opts: {
     isMe: boolean
-    canManageRoles: boolean
     onViewProfile: () => void
     onOpenDM: () => void
     onCopyUsername: () => void
@@ -87,7 +86,7 @@ export function memberContextItems(
   }
 
   // Role management
-  if (!opts.isMe && opts.canManageRoles && opts.onChangeRole) {
+  if (!opts.isMe && opts.onChangeRole) {
     items.push(sep)
     if (member.role !== 'moderator') items.push({ label: 'Make Moderator', action: () => opts.onChangeRole!('moderator') })
     if (member.role !== 'admin') items.push({ label: 'Make Admin', action: () => opts.onChangeRole!('admin') })

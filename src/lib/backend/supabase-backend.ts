@@ -866,12 +866,13 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async removeRole(userId: string, roleId: string) {
-        const { error } = await client
+        const { count, error } = await client
           .from('user_roles')
-          .delete()
+          .delete({ count: 'exact' })
           .eq('user_id', userId)
           .eq('role_id', roleId)
         if (error) throw error
+        if (!count) throw new Error("You can't take this role away")
       },
 
       async listChannelOverrides(channelId: string) {

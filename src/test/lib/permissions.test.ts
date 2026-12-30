@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
+  addedPermissionLabels,
   canActOnMember,
   canChangeRole,
+  canGiveRole,
   canKickMember,
   grantablePermissions,
   Permission,
@@ -240,6 +242,13 @@ describe('canActOnMember', () => {
     expect(canActOnMember('owner', 'actor', as('member', 'actor'))).toBe(false)
   })
 
+  it('leaves people whose custom roles allow banning to the owner', () => {
+    const roles = [{ permissions: serializePermissions(Permission.BAN_MEMBERS) }]
+    expect(canActOnMember('owner', 'actor', as('member'), roles)).toBe(false)
+    expect(canActOnMember('owner', 'owner', as('member'), roles)).toBe(true)
+    expect(canActOnMember('owner', 'actor', as('member'), [{ permissions: serializePermissions(Permission.PUBLISH_BOARDS) }])).toBe(true)
+  })
+
   it('allows nothing before the space is loaded', () => {
     expect(canActOnMember(undefined, 'actor', as('member'))).toBe(false)
   })
@@ -283,6 +292,21 @@ describe('handing out and changing roles', () => {
     expect(canChangeRole(bits, false, role(KICK_MEMBERS | SEND_MESSAGES))).toBe(true)
     expect(canChangeRole(bits, false, role(KICK_MEMBERS | MANAGE_MESSAGES))).toBe(false)
     expect(canChangeRole(0n, false, role(0n))).toBe(false)
+  })
+
+  it('a role can be given if everything in it can be handed out, also a system role', () => {
+    const bits = grantablePermissions([role(MANAGE_ROLES | KICK_MEMBERS)], false)
+    expect(canGiveRole(bits, role(KICK_MEMBERS | SEND_MESSAGES, true))).toBe(true)
+    expect(canGiveRole(bits, role(KICK_MEMBERS | MANAGE_MESSAGES))).toBe(false)
+    expect(canGiveRole(bits, role(ADMINISTRATOR))).toBe(false)
+    expect(canGiveRole(0n, role(0n))).toBe(false)
+    expect(canGiveRole(grantablePermissions([], true), role(ADMINISTRATOR))).toBe(true)
+  })
+
+  it('names what a role adds to what every member has', () => {
+    expect(addedPermissionLabels(role(PermissionPresets.MEMBER))).toEqual([])
+    expect(addedPermissionLabels(role(SEND_MESSAGES | KICK_MEMBERS | MANAGE_ROLES))).toEqual(['Manage Roles', 'Kick Members'])
+    expect(addedPermissionLabels(role(ADMINISTRATOR | KICK_MEMBERS))).toEqual(['Administrator (bypasses all checks)'])
   })
 
   it('system roles and roles that allow banning are for the owner, also for administrators', () => {

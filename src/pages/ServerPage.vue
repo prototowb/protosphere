@@ -182,6 +182,7 @@ const automodRules = ref<AutomodRule[]>([])
 const showPollsPanel = ref(false)
 const showEventsPanel = ref(false)
 const showCreatePoll = ref(false)
+const creatingPoll = ref(false)
 
 // Forum
 const forumPosts = ref<(ForumPost & { created_by_profile: Profile })[]>([])
@@ -867,8 +868,18 @@ function canKick(target: Member) {
   return check(Permission.KICK_MEMBERS) && canKickMember(currentServer.value?.owner_id, myMember.value, target)
 }
 
+// The base role is for admins; custom roles with "Manage Roles" don't change it.
+function canChangeRole(target: Member) {
+  return ['admin', 'owner'].includes(myRole.value) && canActOn(target)
+}
+
 async function handleRoleChange(userId: string, role: MemberRole) {
-  await updateRole(serverId.value, userId, role)
+  try {
+    await updateRole(serverId.value, userId, role)
+  } catch {
+    toastStore.show('Could not change the role of this member', 'error')
+    await fetchMembers(serverId.value)
+  }
   if (selectedMember.value?.user_id === userId) {
     selectedMember.value = members.value.find((m) => m.user_id === userId) ?? null
   }
@@ -1054,17 +1065,39 @@ async function togglePinnedPanel() {
 // ── Poll handlers ──────────────────────────────────────────
 async function handlePollVote(pollId: string, optionId: string) {
   if (!authStore.user?.id) return
-  await votePoll(pollId, optionId, authStore.user.id)
+  try {
+    await votePoll(pollId, optionId, authStore.user.id)
+  } catch {
+    await handlePollError('Your vote could not be saved')
+  }
 }
 
 async function handlePollClose(pollId: string) {
   if (!channelsStore.activeChannelId) return
-  await closePoll(pollId, channelsStore.activeChannelId)
+  try {
+    await closePoll(pollId, channelsStore.activeChannelId)
+  } catch {
+    await handlePollError('Could not close this poll')
+  }
+}
+
+// The poll was probably closed meanwhile: show how it is now.
+async function handlePollError(message: string) {
+  toastStore.show(message, 'error')
+  if (channelsStore.activeChannelId) await fetchPolls(channelsStore.activeChannelId).catch(() => {})
 }
 
 async function handleCreatePollSubmit(data: { question: string; options: string[] }) {
   if (!channelsStore.activeChannelId || !authStore.user?.id) return
-  await createPoll(channelsStore.activeChannelId, data.question, data.options, authStore.user.id)
+  creatingPoll.value = true
+  try {
+    await createPoll(channelsStore.activeChannelId, data.question, data.options, authStore.user.id)
+  } catch {
+    toastStore.show('Could not create the poll', 'error')
+    return
+  } finally {
+    creatingPoll.value = false
+  }
   showCreatePoll.value = false
   showPollsPanel.value = true
   showPinnedPanel.value = false
@@ -1074,12 +1107,12 @@ async function handleCreatePollSubmit(data: { question: string; options: string[
 // ── Events handlers ────────────────────────────────────────
 function handleCreateEvent(data: { server_id: string; channel_id: string | null; title: string; description: string; start_at: string; end_at: string | null }) {
   if (!authStore.user?.id) return
-  createEvent({ ...data, created_by: authStore.user.id }).catch(() => {})
+  createEvent({ ...data, created_by: authStore.user.id }).catch(() => toastStore.show('Could not create the event', 'error'))
 }
 
 function handleEventRsvp(data: { eventId: string; status: RsvpStatus }) {
   if (!authStore.user?.id) return
-  rsvpEvent(data.eventId, authStore.user.id, data.status).catch(() => {})
+  rsvpEvent(data.eventId, authStore.user.id, data.status).catch(() => toastStore.show('Your reply could not be saved', 'error'))
 }
 
 // ── Context Menus ─────────────────────────────────────────
@@ -1109,7 +1142,6 @@ function onMemberContext(event: MouseEvent, member: Member & { profile: Profile 
   const canAct = canActOn(member)
   contextMenuStore.show(event, memberContextItems(member, {
     isMe,
-    canManageRoles: check(Permission.MANAGE_ROLES),
     onViewProfile: () => { selectedMember.value = member },
     onOpenDM: async () => {
       const groupId = await openDM(member.user_id)
@@ -1130,7 +1162,7 @@ function onMemberContext(event: MouseEvent, member: Member & { profile: Profile 
         },
       }
     } : undefined,
-    onChangeRole: canAct ? (role: MemberRole) => handleRoleChange(member.user_id, role) : undefined,
+    onChangeRole: canChangeRole(member) ? (role: MemberRole) => handleRoleChange(member.user_id, role) : undefined,
     onKick: canKick(member) ? () => handleKick(member.user_id) : undefined,
     onBan: canAct && check(Permission.BAN_MEMBERS) ? () => handleBan(member.user_id) : undefined,
     onMute: checkRoles(Permission.MUTE_MEMBERS) && !isMe ? () => handleMute(member.user_id) : undefined,
@@ -1636,7 +1668,7 @@ function onServerHeaderContext(event: MouseEvent) {
             :key="pr.poll.id"
             :poll-result="pr"
             :user-id="authStore.user?.id ?? ''"
-            :can-close="canModerate"
+            :can-close="canModerate || pr.poll.created_by === authStore.user?.id"
             @vote="handlePollVote(pr.poll.id, $event)"
             @close="handlePollClose(pr.poll.id)"
           />
@@ -1683,10 +1715,11 @@ function onServerHeaderContext(event: MouseEvent) {
     :member="selectedMember"
     :status="getEffectiveStatus(selectedMember)"
     :is-self="selectedMember.user_id === authStore.user?.id"
-    :can-change-role="check(Permission.MANAGE_ROLES) && canActOn(selectedMember)"
+    :can-change-role="canChangeRole(selectedMember)"
     :can-kick="canKick(selectedMember)"
     :can-ban="canBan && canActOn(selectedMember)"
     :is-owner="isOwner"
+    :owner-id="currentServer?.owner_id"
     @close="selectedMember = null"
     @send-message="async () => { const gid = await openDM(selectedMember!.user_id); selectedMember = null; router.push(`/channels/@me/${gid}`) }"
     @change-role="handleRoleChange(selectedMember!.user_id, $event)"
@@ -1785,6 +1818,7 @@ function onServerHeaderContext(event: MouseEvent) {
   <!-- Create Poll dialog -->
   <CreatePollDialog
     v-if="showCreatePoll"
+    :loading="creatingPoll"
     @create="handleCreatePollSubmit"
     @close="showCreatePoll = false"
   />

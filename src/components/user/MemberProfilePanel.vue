@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MemberRoles from '@/components/user/MemberRoles.vue'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import type { Member, Profile, MemberRole, UserStatus } from '@/lib/types'
 
@@ -10,6 +11,7 @@ defineProps<{
   canKick: boolean
   canBan: boolean
   isOwner: boolean
+  ownerId: string | undefined
 }>()
 
 const emit = defineEmits<{
@@ -26,7 +28,7 @@ const emit = defineEmits<{
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
     @click.self="emit('close')"
   >
-    <div class="w-full max-w-sm rounded-lg bg-bg-secondary shadow-xl overflow-hidden">
+    <div class="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg bg-bg-secondary shadow-xl">
       <!-- Header band -->
       <div class="h-16 bg-accent/30" />
       <!-- Avatar overlapping the band -->
@@ -100,6 +102,8 @@ const emit = defineEmits<{
             <option v-if="isOwner" value="owner">Owner</option>
           </select>
         </div>
+
+        <MemberRoles :member="member" :owner-id="ownerId" />
 
         <!-- Kick / Ban buttons -->
         <div v-if="(canKick || canBan) && !isSelf" class="mt-3 flex gap-2">
