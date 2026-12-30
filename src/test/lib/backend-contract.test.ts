@@ -413,6 +413,21 @@ function describeBackendContract(label: string, getBackend: () => Backend) {
         const members = await b.members.list(serverId)
         expect(members.find((m) => m.user_id === memberId)).toBeUndefined()
       })
+
+      it('kick: moderators remove plain members, members nobody, and nobody the owner', async () => {
+        await b.auth.register('mod@b.com', 'pass', 'mod')
+        const modId = (await b.profiles.getByUsername('mod')).id
+        for (const id of [memberId, modId]) await b.members.join(serverId, id)
+        const usernames = async () => (await b.members.list(serverId)).map((m) => m.profile.username).sort()
+
+        await expect(b.members.kick(serverId, memberId)).rejects.toThrow()
+        await b.members.updateRole(serverId, modId, 'moderator')
+        await expect(b.members.kick(serverId, ownerId)).rejects.toThrow()
+        expect(await usernames()).toEqual(['member', 'mod', 'owner'])
+        await b.members.kick(serverId, memberId)
+        expect(await usernames()).toEqual(['mod', 'owner'])
+        await expect(b.members.kick(serverId, memberId)).rejects.toThrow()
+      })
     })
 
     // ── bans ────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import type { Profile, Server, Channel, ChannelCategory, Member, Message, Attachment, Reaction, Ban, DirectMessageGroup, DirectMessageMember, DirectMessage, Role, UserRole, ChannelRoleOverride, CommunitySettings, AuditLog, Report, Mute, AutomodRule, Poll, PollOption, PollVote, AppEvent, EventRsvp, CommunityInvite, NotificationPreference, DmNotificationPreference, ForumPost, ForumCollaborator, ForumComment, ForumCommentVote, ForumCommentReaction, ForumVote, PageContent, Integration, IntegrationFieldSchema, UserIntegration, UserFieldVisibility, SpaceIntegrationRequirement, Board, BoardItem, BoardSummary, BoardWithItems } from '@/lib/types'
 import type { AuthSession, Backend } from './types'
-import { canActOnMember, serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
+import { canActOnMember, canKickMember, hasPermission, resolveEffectivePermissions, serializePermissions, PermissionPresets, Permission } from '@/lib/permissions'
 import { isFieldVisibleTo } from '@/lib/integrations'
 import { isUuid, isValidSlug, publishRequirements } from '@/lib/boards'
 
@@ -590,6 +590,18 @@ export function createLocalBackend(): Backend {
           server.member_count = Math.max(0, server.member_count - 1)
           writeJson(KEYS.servers, servers)
         }
+      },
+
+      async kick(serverId: string, userId: string) {
+        const members = await local.members.list(serverId)
+        const actor = members.find((m) => m.user_id === currentUserId())
+        const target = members.find((m) => m.user_id === userId)
+        const roles = await local.roles.listUserRoles(serverId, currentUserId())
+        const { owner_id } = await local.servers.get(serverId)
+        if (!target || !canKickMember(owner_id, actor, target) || !hasPermission(resolveEffectivePermissions(roles, actor?.role), Permission.KICK_MEMBERS)) {
+          throw new Error("You can't remove this person")
+        }
+        await local.members.leave(serverId, userId)
       },
 
       async updateRole(serverId: string, userId: string, role) {

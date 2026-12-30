@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { useServersStore } from '@/stores/servers'
 import { useToastStore } from '@/stores/toast'
 import { useServers } from '@/composables/useServers'
 import { useRoles } from '@/composables/useRoles'
 import { useRolesStore } from '@/stores/roles'
 import { backend } from '@/lib/backend'
-import { Permission, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
+import { Permission, canChangeRole, grantablePermissions, hasPermission, deserializePermissions, serializePermissions } from '@/lib/permissions'
 import type { PermissionBits } from '@/lib/permissions'
 import type { Ban, Profile, Role } from '@/lib/types'
 import AuditLogViewer from '@/components/moderation/AuditLogViewer.vue'
@@ -15,11 +16,12 @@ import SpaceRequirementEditor from '@/components/integrations/SpaceRequirementEd
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 const serversStore = useServersStore()
 const rolesStore = useRolesStore()
 const toastStore = useToastStore()
 const { fetchServers, updateServer, deleteServer, unbanMember } = useServers()
-const { fetchServerRoles, createRole, updateRole, deleteRole } = useRoles()
+const { fetchServerRoles, fetchUserRoles, createRole, updateRole, deleteRole } = useRoles()
 
 const serverId = ref(route.params.serverId as string)
 const activeTab = ref<'overview' | 'roles' | 'bans' | 'audit-log' | 'integrations'>('overview')
@@ -49,7 +51,15 @@ async function handleUnban(userId: string) {
 // ── Roles tab ─────────────────────────────────────────────────────────────────
 const roles = computed(() => rolesStore.getServerRoles(serverId.value))
 
+const isOwner = computed(
+  () => !!authStore.user && serversStore.servers.find((s) => s.id === serverId.value)?.owner_id === authStore.user.id,
+)
+const grantable = computed(() =>
+  grantablePermissions(rolesStore.getUserRoles(serverId.value, authStore.user?.id ?? ''), isOwner.value),
+)
+
 const editingRole = ref<Role | null>(null)
+const canEditRole = computed(() => !!editingRole.value && canChangeRole(grantable.value, isOwner.value, editingRole.value))
 const editRoleName = ref('')
 const editRoleColor = ref('')
 const editRolePermissions = ref(0n)
@@ -189,19 +199,24 @@ async function handleCreateRole() {
   }
 }
 
+function fetchRoles() {
+  fetchServerRoles(serverId.value)
+  if (authStore.user) fetchUserRoles(serverId.value, authStore.user.id)
+}
+
 // ── General setup ─────────────────────────────────────────────────────────────
 onMounted(async () => {
   if (serversStore.servers.length === 0) await fetchServers()
   loadServer()
   fetchBans()
-  fetchServerRoles(serverId.value)
+  fetchRoles()
 })
 
 watch(() => route.params.serverId, () => {
   serverId.value = route.params.serverId as string
   loadServer()
   fetchBans()
-  fetchServerRoles(serverId.value)
+  fetchRoles()
 })
 
 function loadServer() {
@@ -350,6 +365,7 @@ function getServerInitial(n: string) {
           </div>
 
           <button
+            v-if="grantable !== 0n"
             @click="showCreateRole = !showCreateRole; editingRole = null"
             class="mt-3 flex w-full items-center gap-1 rounded px-3 py-2 text-sm text-text-muted hover:bg-bg-hover hover:text-text-primary"
           >
@@ -381,7 +397,7 @@ function getServerInitial(n: string) {
           <div class="mb-4 flex items-center justify-between">
             <h2 class="font-semibold">{{ editingRole.name }}</h2>
             <button
-              v-if="!editingRole.is_system"
+              v-if="!editingRole.is_system && canEditRole"
               @click="handleDeleteRole(editingRole)"
               class="text-xs text-red-400 hover:text-red-300"
             >
@@ -389,6 +405,12 @@ function getServerInitial(n: string) {
             </button>
           </div>
 
+          <p v-if="!canEditRole" class="mb-4 text-sm text-text-muted">
+            You can't change this role. That needs "Manage Roles" and every permission of the role; system roles and roles
+            that allow banning are for the owner.
+          </p>
+
+          <fieldset :disabled="!canEditRole">
           <!-- Name & color -->
           <div class="mb-4 flex gap-3">
             <div class="flex-1">
@@ -439,6 +461,7 @@ function getServerInitial(n: string) {
                   <input
                     type="checkbox"
                     :checked="roleHasPermission(Permission[perm.key])"
+                    :disabled="!hasPermission(grantable, Permission[perm.key])"
                     @change="togglePermission(Permission[perm.key])"
                     class="accent-accent"
                   />
@@ -448,10 +471,12 @@ function getServerInitial(n: string) {
             </div>
           </div>
 
+          </fieldset>
+
           <div class="mt-6 flex gap-2">
             <button
               @click="handleSaveRole"
-              :disabled="savingRole"
+              :disabled="savingRole || !canEditRole"
               class="rounded bg-accent px-5 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
             >
               {{ savingRole ? 'Saving...' : 'Save Role' }}

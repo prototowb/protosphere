@@ -87,15 +87,14 @@ export function memberContextItems(
   }
 
   // Role management
-  const canManage = !opts.isMe && opts.canManageRoles
-  if (canManage && opts.onChangeRole) {
+  if (!opts.isMe && opts.canManageRoles && opts.onChangeRole) {
     items.push(sep)
     if (member.role !== 'moderator') items.push({ label: 'Make Moderator', action: () => opts.onChangeRole!('moderator') })
     if (member.role !== 'admin') items.push({ label: 'Make Admin', action: () => opts.onChangeRole!('admin') })
     if (member.role !== 'member') items.push({ label: 'Set to Member', action: () => opts.onChangeRole!('member') })
   }
 
-  if (canManage && (opts.onMute || opts.onKick || opts.onBan)) {
+  if (!opts.isMe && (opts.onMute || opts.onKick || opts.onBan)) {
     items.push(sep)
     if (opts.onMute) items.push({ label: 'Mute', action: opts.onMute })
     if (opts.onKick) items.push({ label: 'Kick', danger: true, action: opts.onKick })

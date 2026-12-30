@@ -440,6 +440,17 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
         if (error) throw error
       },
 
+      async kick(serverId: string, userId: string) {
+        // A refused delete is no error, it just finds no row.
+        const { count, error } = await client
+          .from('members')
+          .delete({ count: 'exact' })
+          .eq('server_id', serverId)
+          .eq('user_id', userId)
+        if (error) throw error
+        if (!count) throw new Error("You can't remove this person")
+      },
+
       async updateRole(serverId: string, userId: string, role) {
         const { data, error } = await client
           .from('members')
@@ -825,8 +836,9 @@ export function createSupabaseBackend(injectedClient?: SupabaseClient): Backend 
       },
 
       async delete(id) {
-        const { error } = await client.from('roles').delete().eq('id', id)
+        const { count, error } = await client.from('roles').delete({ count: 'exact' }).eq('id', id)
         if (error) throw error
+        if (!count) throw new Error("You can't delete this role")
       },
 
       async listUserRoles(serverId: string, userId: string) {
